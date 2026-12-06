@@ -1,12 +1,15 @@
 {
-    description = "Minimalistic NixOS configuration";
-
     inputs = {
         nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
         anyrun.url = "github:anyrun-org/anyrun";
 
         parts = {
             url = "github:nix-aria/parts";
+            inputs.nixpkgs.follows = "nixpkgs";
+        };
+
+        flk = {
+            url = "github:nix-aria/flk";
             inputs.nixpkgs.follows = "nixpkgs";
         };
 
