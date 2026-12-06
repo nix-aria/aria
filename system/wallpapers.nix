@@ -1,6 +1,4 @@
-{ lib, ... }:
-
-let
+{ lib, ... }: let
     folder = "Pictures/Wallpapers";
     selected = "${folder}/.selected.txt";
     default = "${folder}/.default.png";

@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{ ... }: {
     flake.nixosModules.login = { pkgs, ... }: {
         services.greetd = {
             enable = true;

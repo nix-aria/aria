@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{ ... }: {
     flake.nixosModules.styling = { ... }: {
         programs.dconf = {
             enable = true;

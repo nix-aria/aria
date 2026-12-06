@@ -1,13 +1,4 @@
-{ self, lib, ... }:
-
-{
-    flake.lib.setup-github-token = ''
-        if token=$(gh auth token 2>/dev/null); then
-            export NIX_CONFIG="''${NIX_CONFIG:-}
-        access-tokens = github.com=$token"
-        fi
-    '';
-
+{ self, lib, ... }: {
     flake.nixosModules.scripts = { config, pkgs, ... }: {
         options.aria = {
             flake = lib.mkOption {
@@ -24,12 +15,12 @@
         config = {
             aria.scripts = {
                 rebuild = ''
-                    ${self.lib.setup-github-token}
+                    ${self.lib.setup-nix-github-token}
                     exec nh os switch "$@"
                 '';
 
                 update = ''
-                    ${self.lib.setup-github-token}
+                    ${self.lib.setup-nix-github-token}
                     cd ${lib.escapeShellArg config.aria.flake}
                     exec nix flake update "$@"
                 '';

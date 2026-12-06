@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{ ... }: {
     flake.nixosModules.desktop = { pkgs, ... }: {
         # for nautilus
         services.gvfs.enable = true;

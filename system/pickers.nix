@@ -1,6 +1,4 @@
-{ lib, ... }:
-
-{
+{ lib, ... }: {
     flake.nixosModules.default-pickers = { ... }: {
         aria.pickers = {
             power = {

@@ -1,6 +1,4 @@
-{ lib, inputs, ... }:
-
-{
+{ lib, inputs, ... }: {
     flake.nixosModules.shell = { pkgs, ... }: {
         imports = [ inputs.nix-index-database.nixosModules.default ];
 

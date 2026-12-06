@@ -1,10 +1,7 @@
-{ ... }:
-
-let
+{ ... }: let
     cursor_path = ../extra/cursors/Moga-Cursor/Moga-Cursor;
     cursor_name = "Moga-Cursor";
-in
-{
+in {
     flake.nixosModules.cursor = { pkgs, ... }: let
         cursor = pkgs.stdenv.mkDerivation {
             pname = cursor_name;
@@ -18,9 +15,7 @@ in
             '';
         };
     in {
-        environment.systemPackages = [
-            cursor
-        ];
+        environment.systemPackages = [ cursor ];
     };
 
     flake.homeModules.cursor = { ... }: {

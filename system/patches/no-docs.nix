@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{ ... }: {
     flake.nixosModules.no-docs = { ... }: {
         documentation = {
             enable = false;
