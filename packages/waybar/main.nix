@@ -10,8 +10,8 @@
                 };
             };
 
-            environment.systemPackages = with pkgs; [
-                waybar
+            environment.systemPackages = [
+                pkgs.waybar
             ];
         };
 

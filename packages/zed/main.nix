@@ -1,21 +1,21 @@
-{ lib, ... }:
-
-{
-    flake.nixosModules.zed = { pkgs, ... }: {
-        environment.systemPackages = with pkgs; [
-            zed-editor
-            nixd
-            nil
-        ];
-    };
-
-    flake.homeModules.zed = { ... }: {
-        aria.shell.aliases = {
-            code = lib.mkDefault "zeditor";
+{ lib, ... }: {
+    packages.zed = {
+        module = { pkgs, ... }: {
+            environment.systemPackages = with pkgs; [
+                zed-editor
+                nixd
+                nil
+            ];
         };
 
-        xdg.config.files = {
-            "zed/settings.json".source = ./settings.json;
+        homeModule = { ... }: {
+            aria.shell.aliases = {
+                code = lib.mkDefault "zeditor";
+            };
+
+            xdg.config.files = {
+                "zed/settings.json".source = ./settings.json;
+            };
         };
     };
 }

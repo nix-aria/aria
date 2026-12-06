@@ -1,15 +1,15 @@
-{ ... }:
+{ ... }: {
+    packages.foot = {
+        module = { pkgs, ... }: {
+            environment.systemPackages = [
+                pkgs.foot
+            ];
+        };
 
-{
-    flake.nixosModules.foot = { pkgs, ... }: {
-        environment.systemPackages = with pkgs; [
-            foot
-        ];
-    };
-
-    flake.homeModules.foot = { ... }: {
-        xdg.config.files = {
-            "foot/foot.ini".source = ./foot.ini;
+        homeModule = { ... }: {
+            xdg.config.files = {
+                "foot/foot.ini".source = ./foot.ini;
+            };
         };
     };
 }
