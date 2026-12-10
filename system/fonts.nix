@@ -10,6 +10,7 @@
                 nerd-fonts.symbols-only
                 font-awesome
 
+                jetbrains-mono
                 corefonts
             ];
 
