@@ -95,5 +95,5 @@ in {
     flake.flakeModules.users = usersModule;
 
     flake.lib.importUsers = args: path:
-        (self.import { filter = path: path.depth == 1; }).callSet args path;
+        (self.import { filter = p: p.depth == 1; }).callSet args path;
 }

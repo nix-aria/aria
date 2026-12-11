@@ -6,14 +6,16 @@
         fi
     '';
 
-    flake.nixosModules.git = { pkgs, ... }: {
+    flake.nixosModules.git = { pkgs, ... }: let
+        ghHelper = "!${pkgs.gh}/bin/gh auth git-credential";
+    in {
         programs.git = {
             enable = true;
 
             config = {
                 credential = {
-                    "https://github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
-                    "https://gist.github.com".helper = "!${pkgs.gh}/bin/gh auth git-credential";
+                    "https://github.com".helper = ghHelper;
+                    "https://gist.github.com".helper = ghHelper;
                 };
             };
         };

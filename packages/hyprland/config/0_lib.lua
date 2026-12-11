@@ -98,10 +98,8 @@ Program = {
 Programs = setmetatable({
     Registered = {},
     Register = function(self, ...)
-        for _,program in ipairs({ ... }) do
-            self.Registered[program.id] = setmetatable(program, Program):ForCommand(function(name, command)
-                program:Set({[name] = command})
-            end)
+        for _, program in ipairs({ ... }) do
+            self.Registered[program.id] = setmetatable(program, Program):Set(program.commands)
         end
     end,
 
@@ -135,11 +133,11 @@ hl.on("hyprland.start", function()
     end)
 end)
 
-function Input(input)
+Input = function(input)
     Config({
         input = {
             kb_layout = lib.join(input.layouts or { "us" }, ", "),
-            sensitivity = input.sensivity or 1,
+            sensitivity = input.sensitivity or input.sensivity or 1,
 
             kb_variant = "",
             kb_model = "",
@@ -200,29 +198,25 @@ Animations = function(...)
     end
 end
 
-WINDOW_RULES = {}
-WindowRules = function(...)
-    for _,rule in ipairs({...}) do
-        table.insert(WINDOW_RULES, hl.window_rule(rule))
+local function mkRuleAdder(store, register)
+    return function(...)
+        for _, rule in ipairs({ ... }) do
+            table.insert(store, register(rule))
+        end
     end
 end
+
+WINDOW_RULES = {}
+WindowRules = mkRuleAdder(WINDOW_RULES, hl.window_rule)
 
 WORKSPACE_RULES = {}
-WorkspaceRules = function(...)
-    for _,rule in ipairs({...}) do
-        table.insert(WORKSPACE_RULES, hl.workspace_rule(rule))
-    end
-end
+WorkspaceRules = mkRuleAdder(WORKSPACE_RULES, hl.workspace_rule)
 
 LAYER_RULES = {}
-LayerRules = function(...)
-    for _, rule in ipairs({ ... }) do
-        table.insert(LAYER_RULES, hl.layer_rule(rule))
-    end
-end
+LayerRules = mkRuleAdder(LAYER_RULES, hl.layer_rule)
 
 TranslucentLayers = function(...)
-    for i, namespace in ipairs({...}) do
+    for _, namespace in ipairs({ ... }) do
         LayerRules({
             match = { namespace = namespace },
             blur = true,
@@ -232,7 +226,7 @@ TranslucentLayers = function(...)
 end
 
 Translucent = function(...)
-    for i, class in ipairs({ ... }) do
+    for _, class in ipairs({ ... }) do
         WindowRules({
             match = { class = class },
             opacity = 0.865,
@@ -245,25 +239,16 @@ for i = string.byte("A"), string.byte("Z") do
     _G[key] = key
 end
 
-for _, key in ipairs({
-    "SUPER", "CTRL", "ALT", "SHIFT",
-    "MOD1", "MOD2", "MOD3", "MOD4", "MOD5",
-}) do
+for i = 1, 5 do
+    local key = "MOD" .. i
     _G[key] = key
 end
 
-for _, key in ipairs({
-    "SUPER",
-    "CTRL",
-    "ALT",
-    "SHIFT",
-    "META",
-    "HYPER",
-}) do
+for _, key in ipairs({ "SUPER", "CTRL", "ALT", "SHIFT", "META", "HYPER" }) do
+    _G[key] = key
     for _, side in ipairs({ "L", "R" }) do
         local sym = key .. "_" .. side
-        _G[key .. "_" .. side] = sym
-        _G[key] = key
+        _G[sym] = sym
     end
 end
 
@@ -376,8 +361,6 @@ end
 for alias, name in pairs({
     ESC          = "Escape",
     ENTER        = "Return",
-    SPACE        = "space",
-    BACKSPACE    = "BackSpace",
     DEL          = "Delete",
     INS          = "Insert",
     PGUP         = "Page_Up",

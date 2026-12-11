@@ -8,7 +8,7 @@ Env({
 
     XCURSOR_THEME = "Moga-Cursor",
     XCURSOR_SIZE = "24",
-    HYPRCURSOR_THEME = "Moga-Cursor";
+    HYPRCURSOR_THEME = "Moga-Cursor",
     HYPRCURSOR_SIZE = "24",
 
     HYPRSHOT_DIR = "Pictures/Screenshots/",
@@ -98,7 +98,7 @@ Binds(
 for i = 1, 10 do
     local key = i % 10
     Binds(
-        {{SUPER, key},        Focus({ workspace = i })},
-        {{SUPER, SHIFT, key}, Window.move({ workspace = i })}
+        { { SUPER, key },        Focus({ workspace = i }) },
+        { { SUPER, SHIFT, key }, Window.move({ workspace = i }) }
     )
 end

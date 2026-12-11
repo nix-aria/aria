@@ -1,31 +1,33 @@
 { lib, self, ... }: let
+    inherit (lib) mkOption types;
     public = self;
+
     hostsModule = { config, inputs, self, ... }: {
         options = {
-            global-nixosModules = lib.mkOption {
-                type = lib.types.lazyAttrsOf lib.types.deferredModule;
+            global-nixosModules = mkOption {
+                type = types.lazyAttrsOf types.deferredModule;
                 default = {};
             };
 
-            global-homeModules = lib.mkOption {
-                type = lib.types.lazyAttrsOf lib.types.deferredModule;
+            global-homeModules = mkOption {
+                type = types.lazyAttrsOf types.deferredModule;
                 default = {};
             };
 
-            aria.hosts = lib.mkOption {
-                type = with lib.types; lazyAttrsOf (submodule {
+            aria.hosts = mkOption {
+                type = with types; lazyAttrsOf (submodule {
                     options = {
-                        system = lib.mkOption {
+                        system = mkOption {
                             type = singleLineStr;
                             description = "Target system platform.";
                         };
 
-                        flake = lib.mkOption {
+                        flake = mkOption {
                             type = singleLineStr;
-                            description = "System's flake location";
+                            description = "System's flake location.";
                         };
 
-                        stateVersion = lib.mkOption {
+                        stateVersion = mkOption {
                             type = singleLineStr;
                             example = "26.11";
                             description = ''
@@ -34,19 +36,19 @@
                             '';
                         };
 
-                        modules = lib.mkOption {
+                        modules = mkOption {
                             type = listOf deferredModule;
                             default = [];
                             description = "Host-specific NixOS modules.";
                         };
 
-                        homeModules = lib.mkOption {
+                        homeModules = mkOption {
                             type = listOf deferredModule;
                             default = [];
                             description = "Host-specific Hjem modules.";
                         };
 
-                        users = lib.mkOption {
+                        users = mkOption {
                             type = attrsOf bool;
                             default = {};
                             description = "Host-specific user toggles.";
@@ -64,20 +66,21 @@
                 modules =
                     builtins.attrValues (public.nixosModules // {
                         inherit (self.nixosModules) users;
-                    }) ++
-                    builtins.attrValues config.global-nixosModules ++ [
-                    ({ ... }: {
-                        nixpkgs.hostPlatform = host.system;
-                        system.stateVersion = host.stateVersion;
-                        networking.hostName = lib.mkDefault hostname;
-                        hjem.extraModules = lib.mkAfter (host.homeModules ++ builtins.attrValues config.global-homeModules);
-
-                        aria = {
-                            flake = host.flake;
-                            userOverrides = host.users;
-                        };
                     })
-                ];
+                    ++ builtins.attrValues config.global-nixosModules
+                    ++ [
+                        {
+                            nixpkgs.hostPlatform = host.system;
+                            system.stateVersion = host.stateVersion;
+                            networking.hostName = lib.mkDefault hostname;
+                            hjem.extraModules = lib.mkAfter (host.homeModules ++ builtins.attrValues config.global-homeModules);
+
+                            aria = {
+                                flake = host.flake;
+                                userOverrides = host.users;
+                            };
+                        }
+                    ];
             in inputs.nixpkgs.lib.nixosSystem {
                 specialArgs = { inherit inputs; };
                 modules = host.modules ++ modules;
@@ -90,6 +93,6 @@ in {
 
     flake.lib.importHosts = args: path:
         builtins.mapAttrs (_: host: host.main) ((public.import {
-            filter = path: !(public.import.lib.contains "modules" path.full);
+            filter = p: !(public.import.lib.contains "modules" p.full);
         }).callSet args path);
 }

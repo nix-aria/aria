@@ -30,7 +30,7 @@
             };
 
             actions = {
-                name = "Quick actions";
+                name = lib.mkDefault "Quick actions";
                 order = lib.mkDefault 20;
 
                 commands = {};
@@ -38,7 +38,7 @@
         };
     };
 
-    flake.nixosModules.pickers = { config, pkgs, ... }: let
+    flake.nixosModules.pickers = { config, ... }: let
         inherit (lib) mkOption types;
 
         picker = types.submodule ({ name, ... }: {
@@ -87,33 +87,23 @@
                 entries = lib.sort
                     (a: b:
                         a.value.order < b.value.order
-                        || (
-                            a.value.order == b.value.order
-                            && a.key < b.key
-                        )
+                        || (a.value.order == b.value.order && a.name < b.name)
                     )
-                    (lib.mapAttrsToList (key: value: {
-                        inherit key value;
-                    }) pickers);
+                    (lib.attrsToList pickers);
 
                 names = map (entry: entry.value.name) entries;
 
-                cases = lib.concatStringsSep "\n" (
-                    map (entry:
-                        let
-                            p = entry.value;
-                        in
-                        ''
-                            ${lib.escapeShellArg p.name})
-                                ${
-                                    if p.command != null
-                                    then p.command
-                                    else mkMenu p.commands
-                                }
-                                ;;
-                        ''
-                    ) entries
-                );
+                cases = lib.concatMapStringsSep "\n" (entry: let
+                    p = entry.value;
+                in ''
+                    ${lib.escapeShellArg p.name})
+                        ${
+                            if p.command != null
+                            then p.command
+                            else mkMenu p.commands
+                        }
+                        ;;
+                '') entries;
             in
             if pickers == {} then
                 "exit 1"
@@ -146,11 +136,7 @@
         };
 
         config = {
-            environment.systemPackages = [
-                (pkgs.writeShellScriptBin "aria-picker" (
-                    mkMenu config.aria.pickers
-                ))
-            ];
+            aria.scripts.aria-picker = mkMenu config.aria.pickers;
 
             assertions = [
                 {

@@ -50,15 +50,13 @@
 
         config = let
             mkAliases = aliases:
-                lib.concatStringsSep "\n" (
+                lib.concatStrings (
                     lib.mapAttrsToList (name: command:
-                        "alias ${lib.escapeShellArg name}=${lib.escapeShellArg command}"
+                        "alias ${lib.escapeShellArg name}=${lib.escapeShellArg command}\n"
                     ) aliases
-                ) + "\n";
+                );
         in {
-            aria.shell.aliases = lib.mapAttrs (
-                _: value: lib.mkDefault value
-            ) {
+            aria.shell.aliases = lib.mapAttrs (_: lib.mkDefault) {
                 cd = "z";
                 cdi = "zi";
                 cat = "bat";
@@ -68,12 +66,12 @@
             };
 
             files = {
-                ".zshrc".text = mkAliases config.aria.shell.aliases + builtins.readFile zsh/.zshrc + config.aria.shell.extraConfig;
-                ".zprofile".text = builtins.readFile zsh/.zprofile + config.aria.shell.extraProfile;
+                ".zshrc".text = mkAliases config.aria.shell.aliases + builtins.readFile ./zsh/.zshrc + config.aria.shell.extraConfig;
+                ".zprofile".text = builtins.readFile ./zsh/.zprofile + config.aria.shell.extraProfile;
             };
 
             xdg.config.files = {
-                "starship.toml".source  = starship/starship.toml;
+                "starship.toml".source = ./starship/starship.toml;
             };
         };
     };

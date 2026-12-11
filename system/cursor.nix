@@ -9,7 +9,7 @@ in {
 
             src = cursor_path;
 
-            buildPhase = ''
+            installPhase = ''
                 mkdir -p $out/share/icons/${cursor_name}
                 cp -r * $out/share/icons/${cursor_name}
             '';

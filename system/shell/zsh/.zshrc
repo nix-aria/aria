@@ -6,9 +6,7 @@ setopt HIST_IGNORE_DUPS
 setopt HIST_SAVE_NO_DUPS
 setopt HIST_REDUCE_BLANKS
 
-#
-# HIGHLIGHING
-#
+# Highlighting
 typeset -A ZSH_HIGHLIGHT_STYLES
 
 # Base

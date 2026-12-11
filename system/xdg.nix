@@ -1,47 +1,47 @@
-{ ... }: {
+{ lib, ... }: {
     flake.nixosModules.xdg = { pkgs, ... }: let
-        nautilus = "org.gnome.Nautilus.desktop";
-        zen = "io.github.zen_browser.zen.desktop";
-        codium = "codium.desktop";
-        mpv = "mpv.desktop";
+        assoc = app: mimes: lib.genAttrs mimes (_: [ app ]);
     in {
         xdg = {
             icons.enable = true;
 
             mime = {
                 enable = true;
-                defaultApplications = {
-                    "inode/directory" = [ nautilus ];
-                    "application/octet-stream" = [ nautilus ];
-
-                    "x-scheme-handler/http" = [ zen ];
-                    "x-scheme-handler/https" = [ zen ];
-                    "text/html" = [ zen ];
-
-                    "text/plain" = [ codium ];
-                    "text/x-python" = [ codium ];
-                    "text/x-shellscript" = [ codium ];
-                    "text/x-csrc" = [ codium ];
-                    "text/x-c++src" = [ codium ];
-                    "text/x-java-source" = [ codium ];
-                    "application/json" = [ codium ];
-                    "application/xml" = [ codium ];
-                    "application/javascript" = [ codium ];
-                    "application/x-yaml" = [ codium ];
-
-                    "audio/*" = [ mpv ];
-                    "video/*" = [ mpv ];
-                    "application/x-matroska" = [ mpv ];
-
-                    "image/jpeg" = [ mpv ];
-                    "image/png" = [ mpv ];
-                    "image/gif" = [ mpv ];
-                    "image/webp" = [ mpv ];
-                    "image/tiff" = [ mpv ];
-                    "image/bmp" = [ mpv ];
-                    "image/svg+xml" = [ mpv ];
-                    "image/vnd.microsoft.icon" = [ mpv ];
-                };
+                defaultApplications =
+                    assoc "org.gnome.Nautilus.desktop" [
+                        "inode/directory"
+                        "application/octet-stream"
+                    ]
+                    // assoc "io.github.zen_browser.zen.desktop" [
+                        "x-scheme-handler/http"
+                        "x-scheme-handler/https"
+                        "text/html"
+                    ]
+                    // assoc "codium.desktop" [
+                        "text/plain"
+                        "text/x-python"
+                        "text/x-shellscript"
+                        "text/x-csrc"
+                        "text/x-c++src"
+                        "text/x-java-source"
+                        "application/json"
+                        "application/xml"
+                        "application/javascript"
+                        "application/x-yaml"
+                    ]
+                    // assoc "mpv.desktop" [
+                        "audio/*"
+                        "video/*"
+                        "application/x-matroska"
+                        "image/jpeg"
+                        "image/png"
+                        "image/gif"
+                        "image/webp"
+                        "image/tiff"
+                        "image/bmp"
+                        "image/svg+xml"
+                        "image/vnd.microsoft.icon"
+                    ];
             };
 
             portal = {

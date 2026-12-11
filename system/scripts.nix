@@ -36,7 +36,7 @@
                 '';
             };
 
-            environment.systemPackages = [inputs.flk.packages.x86_64-linux.default] ++ lib.mapAttrsToList
+            environment.systemPackages = [ inputs.flk.packages.${pkgs.stdenv.hostPlatform.system}.default ] ++ lib.mapAttrsToList
                 (name: script: pkgs.writeShellScriptBin name ''
                     set -euo pipefail
                     ${script}
