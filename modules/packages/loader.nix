@@ -19,7 +19,7 @@ in {
         filter = p:
             (p.isFile && p.name == "main.nix")
             || p.isDirectory;
-    }).list ../packages;
+    }).list ./.;
 
     flake.flakeModules.packages = module;
 }

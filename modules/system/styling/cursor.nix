@@ -1,5 +1,5 @@
 { ... }: let
-    cursor_path = ../extra/cursors/Moga-Cursor/Moga-Cursor;
+    cursor_path = ../../../extra/cursors/Moga-Cursor/Moga-Cursor;
     cursor_name = "Moga-Cursor";
 in {
     flake.nixosModules.cursor = { pkgs, ... }: let

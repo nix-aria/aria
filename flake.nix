@@ -1,15 +1,8 @@
 {
     inputs = {
         nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-        anyrun.url = "github:anyrun-org/anyrun";
-
         parts = {
             url = "github:nix-aria/parts";
-            inputs.nixpkgs.follows = "nixpkgs";
-        };
-
-        flk = {
-            url = "github:nix-aria/flk";
             inputs.nixpkgs.follows = "nixpkgs";
         };
 
@@ -23,6 +16,8 @@
             inputs.nixpkgs.follows = "nixpkgs";
         };
 
+        # EXTRAS
+        anyrun.url = "github:anyrun-org/anyrun";
         zen-browser = {
             url = "github:youwen5/zen-browser-flake";
             inputs.nixpkgs.follows = "nixpkgs";
@@ -33,7 +28,16 @@
         importlib = import ./import.nix { inherit inputs; };
     in
         parts.lib.mkFlake { inherit inputs; } {
-            imports = importlib.list ./loaders;
+            imports = [
+                ({ ... }: {
+                    imports = (builtins.concatMap importlib.list [
+                        ./modules/lib
+                        ./modules/system
+                    ]) ++ [
+                        ./modules/packages/loader.nix
+                    ];
+                })
+            ];
             flake.import = importlib;
         };
 }

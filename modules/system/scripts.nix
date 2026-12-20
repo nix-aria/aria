@@ -1,4 +1,4 @@
-{ self, lib, inputs, ... }: {
+{ self, lib, ... }: {
     flake.nixosModules.scripts = { config, pkgs, ... }: {
         options.aria = {
             flake = lib.mkOption {
@@ -23,7 +23,7 @@
                     ${self.lib.setup-nix-github-token}
                     cd ${lib.escapeShellArg config.aria.flake}
                     echo "Updating..."
-                    exec flk update "$@"
+                    exec nix flake update "$@"
                 '';
 
                 upgrade = ''
@@ -36,7 +36,7 @@
                 '';
             };
 
-            environment.systemPackages = [ inputs.flk.packages.${pkgs.stdenv.hostPlatform.system}.default ] ++ lib.mapAttrsToList
+            environment.systemPackages = lib.mapAttrsToList
                 (name: script: pkgs.writeShellScriptBin name ''
                     set -euo pipefail
                     ${script}

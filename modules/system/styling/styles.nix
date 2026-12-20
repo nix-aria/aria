@@ -1,5 +1,5 @@
 { ... }: {
-    flake.nixosModules.styling = { ... }: {
+    flake.nixosModules.styles = { ... }: {
         programs.dconf = {
             enable = true;
 
@@ -24,7 +24,7 @@
         };
     };
 
-    flake.homeModules.styling = { ... }: {
+    flake.homeModules.styles = { ... }: {
         xdg.config.files."gtk-3.0/settings.ini".text = ''
             [Settings]
             gtk-theme-name=Adwaita-dark
