@@ -24,6 +24,13 @@ button:hover {
     background: inherit;
 }
 
+#language {
+    background-color: transparent;
+    padding: 0 5px;
+    margin-left: 0px;
+    margin-right: 5px;
+}
+
 #custom-notification {
     background-color: transparent;
     padding: 0 5px;

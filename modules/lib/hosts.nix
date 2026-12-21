@@ -47,10 +47,11 @@ in {
                 users.users = listToAttrs (map (user: {
                     name = user.name;
                     value = let
+                        defaultGroups = [ "audio" "video" "input" ];
                         sudoGroups = if (user.sudo) then [ "wheel" ] else [ ];
                         userGroups = user.extra.extraGroups or [ ];
 
-                        groups = sudoGroups ++ userGroups;
+                        groups = defaultGroups ++ sudoGroups ++ userGroups;
                         extra = removeAttrs user.extra [ "extraGroups" ];
                     in {
                         isNormalUser = mkDefault true;
