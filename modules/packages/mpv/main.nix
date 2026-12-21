@@ -1,33 +1,6 @@
 { ... }: {
     packages.mpv = {
         module = { pkgs, ... }: {
-            aria.scripts.mpv-clipboard = ''
-                url=$(wl-paste --no-newline)
-
-                case "$url" in
-                    http://*|https://*|\
-                    ftp://*|ftps://*|sftp://*|\
-                    rtsp://*|rtsps://*|\
-                    rtmp://*|rtmps://*|rtmpt://*|rtmpts://*|\
-                    rtp://*|srtp://*|\
-                    tcp://*|udp://*|\
-                    mms://*|mmst://*|mmsh://*|\
-                    srt://*|rist://*|\
-                    smb://*|file://*|\
-                    ytdl://*|mpv://*)
-                        ;;
-                    *)
-                        if [[ ! -f "$url" ]]; then
-                            echo "Clipboard does not contain a supported URL or existing file." >&2
-                            exit 1
-                        fi
-                        ;;
-                esac
-
-                printf "Playing '%s'...\n" "$url"
-                exec mpv --really-quiet --no-terminal "$url" "$@" & disown
-            '';
-
             environment.systemPackages = with pkgs; [
                 (mpv.override {
                     scripts = with pkgs.mpvScripts; [
@@ -43,7 +16,6 @@
 
                 ffmpeg
                 yt-dlp
-                wl-clipboard
             ];
         };
 

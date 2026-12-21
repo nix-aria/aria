@@ -68,8 +68,8 @@ Binds(
     { { SUPER, R },          Programs("anyrun").Start },
     { { SUPER, SHIFT, R },   "aria-picker" },
 
-    { { SUPER, F },          Window.tag({ tag = "no_share" }) },
-    { { SUPER, V },          Window.float({ action = "toggle" }) },
+    { { SUPER, V },          Window.tag({ tag = "no_share" }) },
+    { { SUPER, F },          Window.float({ action = "toggle" }) },
 
     { { SUPER, C },          Window.close() },
     { { SUPER, SHIFT, C },   Window.kill() },
@@ -77,8 +77,6 @@ Binds(
     { { SUPER, A },          Layout("togglesplit") },
     { { SUPER, S },          Layout("rotatesplit") },
     { { SUPER, D },          Layout("swapsplit") },
-
-    { { SUPER, TAB },        "mpv-clipboard" },
 
     { { "",    PRINT },      Programs("hyprshot").Region },
     { { SHIFT, PRINT },      Programs("hyprshot").Window },
