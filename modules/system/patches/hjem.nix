@@ -4,7 +4,6 @@
 
         hjem = {
             clobberByDefault = true;
-            linker = null;
         };
     };
 }

@@ -1,13 +1,10 @@
 {
     inputs = {
         nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+        hjem.url = "github:nix-aria/smoll-jem";
+
         parts = {
             url = "github:nix-aria/parts";
-            inputs.nixpkgs.follows = "nixpkgs";
-        };
-
-        hjem = {
-            url = "github:feel-co/hjem";
             inputs.nixpkgs.follows = "nixpkgs";
         };
 
