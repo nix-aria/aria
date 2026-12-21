@@ -13,12 +13,7 @@
             inputs.nixpkgs.follows = "nixpkgs";
         };
 
-        # EXTRAS
         anyrun.url = "github:anyrun-org/anyrun";
-        zen-browser = {
-            url = "github:youwen5/zen-browser-flake";
-            inputs.nixpkgs.follows = "nixpkgs";
-        };
     };
 
     outputs = inputs @ { self, parts, ... }: let
