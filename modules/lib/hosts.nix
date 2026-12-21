@@ -1,6 +1,9 @@
-{ self, lib, ... }: with lib; with builtins; {
-    flake.types.host = types.submodule {
+{ self, lib, ... }: with lib; with builtins; let
+    hostModule = {
         options = {
+            apps = mkOption { type = types.lazyAttrsOf self.types.app; default = {}; };
+            picker.handler = mkOption { type = types.str; default = ""; };
+            pickers = mkOption { type = types.attrsOf self.types.picker; default = {}; };
             modules = mkOption { type = types.lazyAttrsOf self.types.module; default = {}; };
             homeModules = mkOption { type = types.lazyAttrsOf self.types.homeModule; default = {}; };
 
@@ -13,20 +16,33 @@
             extra = mkOption { type = types.lazyAttrsOf types.raw; default = {}; };
         };
     };
+in {
+    flake.types.host = types.submodule hostModule;
 
-    flake.lib.mkHost = hostname: host: args: args.inputs.nixpkgs.lib.nixosSystem {
-        specialArgs = { inherit (args) inputs; };
+    flake.lib.mkHost = hostname: host: args: let
+        enabledApps = filterAttrs (_: app: app.enable) host.apps;
+    in args.inputs.nixpkgs.lib.nixosSystem {
+        specialArgs = { inherit (args) inputs; inherit (host) apps; };
         modules = (attrValues self.nixosModules)
+            ++ (attrValues (args.config.flake.nixosModules or {}))
             ++ (attrValues host.modules)
+            ++ (mapAttrsToList (_: app: app.module) enabledApps)
             ++ (concatMap (user: attrValues user.modules) host.users)
             ++ [(
             { pkgs, ... }: {
-                hjem.extraModules = (attrValues self.homeModules) ++ (attrValues host.homeModules);
+                hjem.specialArgs.apps = host.apps;
+                hjem.extraModules = (attrValues self.homeModules)
+                    ++ (attrValues (args.config.flake.homeModules or {}))
+                    ++ (attrValues host.homeModules)
+                    ++ (mapAttrsToList (_: app: app.homeModule) enabledApps);
 
                 nixpkgs.hostPlatform = host.system;
                 aria.flake = host.flake;
                 networking.hostName = mkDefault hostname;
                 system.stateVersion = host.stateVersion;
+
+                picker.handler = mkIf (host.picker.handler != "") host.picker.handler;
+                pickers = self.lib.mkDefaultPickers host.pickers;
 
                 users.users = listToAttrs (map (user: {
                     name = user.name;
@@ -56,7 +72,14 @@
 
     flake.flakeModules.hosts = args @ { config, ... }: {
         options.flake.hosts = mkOption {
-            type = types.lazyAttrsOf self.types.host;
+            type = types.lazyAttrsOf (types.submodule [
+                hostModule
+                {
+                    apps = self.lib.mkDefaultApps (config.flake.apps or {});
+                    picker.handler = mkDefault (config.flake.picker.handler or "");
+                    pickers = self.lib.mkDefaultPickers (config.flake.pickers or {});
+                }
+            ]);
             default = {};
         };
 

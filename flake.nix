@@ -25,15 +25,9 @@
         importlib = import ./import.nix { inherit inputs; };
     in
         parts.lib.mkFlake { inherit inputs; } {
-            imports = [
-                ({ ... }: {
-                    imports = (builtins.concatMap importlib.list [
-                        ./modules/lib
-                        ./modules/system
-                    ]) ++ [
-                        ./modules/packages/loader.nix
-                    ];
-                })
+            imports = builtins.concatMap importlib.list [
+                ./modules/lib
+                ./modules/system
             ];
             flake.import = importlib;
         };

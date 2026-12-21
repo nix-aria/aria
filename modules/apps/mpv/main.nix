@@ -1,5 +1,5 @@
 { ... }: {
-    packages.mpv = {
+    flake.apps.mpv = {
         module = { pkgs, ... }: {
             environment.systemPackages = with pkgs; [
                 (mpv.override {

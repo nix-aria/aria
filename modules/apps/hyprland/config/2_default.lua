@@ -16,7 +16,6 @@ Env({
 
 Autostart(
     "dbus-update-activation-environment --systemd --all",
-    "aria-hyprland-load-plugins",
     "aria-wallpaper-update --instant",
 
     "waybar",

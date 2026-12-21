@@ -1,5 +1,5 @@
 { lib, ... }: {
-    packages.zed = {
+    flake.apps.zed = {
         module = { pkgs, ... }: {
             environment.systemPackages = with pkgs; [
                 zed-editor

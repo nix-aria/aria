@@ -1,7 +1,7 @@
 { ... }: {
-    packages.waybar = {
+    flake.apps.waybar = {
         module = { pkgs, ... }: {
-            aria.pickers.actions.commands = {
+            pickers.actions.commands = {
                 toggle-bar = {
                     name = "Toggle bar";
                     order = 200;

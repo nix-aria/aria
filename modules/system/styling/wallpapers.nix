@@ -69,7 +69,7 @@ in {
                 ((''${#files[@]})) || exit 1
 
                 choice="$(
-                    printf '%s\n' "Random wallpaper" "''${names[@]}" | ${config.aria.picker.handler}
+                    printf '%s\n' "Random wallpaper" "''${names[@]}" | ${config.picker.handler}
                 )" || exit 1
 
                 [[ -n "$choice" ]] || exit 0
@@ -91,7 +91,7 @@ in {
             '';
         };
 
-        aria.pickers.wallpaper = {
+        pickers.wallpaper = {
             name = lib.mkDefault "Change wallpapers";
             command = "aria-pick-wallpaper";
         };

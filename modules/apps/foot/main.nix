@@ -1,15 +1,14 @@
 { ... }: {
-    packages.swaync = {
+    flake.apps.foot = {
         module = { pkgs, ... }: {
             environment.systemPackages = [
-                pkgs.swaynotificationcenter
+                pkgs.foot
             ];
         };
 
         homeModule = { ... }: {
             xdg.config.files = {
-                "swaync/config.json".source = ./config.json;
-                "swaync/style.css".source = ./style.css;
+                "foot/foot.ini".source = ./foot.ini;
             };
         };
     };

@@ -1,11 +1,11 @@
-{ inputs, ... }: {
-    packages.anyrun = {
+{ inputs, lib, ... }: {
+    flake.apps.anyrun = {
         module = { pkgs, ... }: {
             environment.systemPackages = [
                 inputs.anyrun.packages.${pkgs.stdenv.hostPlatform.system}.anyrun-with-all-plugins
             ];
 
-            aria.picker.handler = "anyrun --plugins libstdin.so";
+            picker.handler = lib.mkDefault "anyrun --plugins libstdin.so";
 
             nix.settings = {
                 builders-use-substitutes = true;
