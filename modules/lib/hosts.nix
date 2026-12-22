@@ -2,6 +2,7 @@
     hostModule = {
         options = {
             apps = mkOption { type = types.lazyAttrsOf self.types.app; default = {}; };
+            scripts = mkOption { type = types.attrsOf types.str; default = {}; };
             picker.handler = mkOption { type = types.str; default = ""; };
             pickers = mkOption { type = types.attrsOf self.types.picker; default = {}; };
             modules = mkOption { type = types.lazyAttrsOf self.types.module; default = {}; };
@@ -41,6 +42,7 @@ in {
                 networking.hostName = mkDefault hostname;
                 system.stateVersion = host.stateVersion;
 
+                scripts = self.lib.mkDefaultScripts host.scripts;
                 picker.handler = mkIf (host.picker.handler != "") host.picker.handler;
                 pickers = self.lib.mkDefaultPickers host.pickers;
 
@@ -77,6 +79,7 @@ in {
                 hostModule
                 {
                     apps = self.lib.mkDefaultApps (config.flake.apps or {});
+                    scripts = self.lib.mkDefaultScripts (config.flake.scripts or {});
                     picker.handler = mkDefault (config.flake.picker.handler or "");
                     pickers = self.lib.mkDefaultPickers (config.flake.pickers or {});
                 }

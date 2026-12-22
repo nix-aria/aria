@@ -172,7 +172,7 @@ in {
         };
 
         config = {
-            aria.scripts.aria-picker = mkMenu config.picker.handler config.pickers;
+            scripts.aria-picker = mkOptionDefault (mkMenu config.picker.handler config.pickers);
 
             assertions = [
                 {
