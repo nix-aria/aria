@@ -12,8 +12,6 @@
             url = "github:nix-community/nix-index-database";
             inputs.nixpkgs.follows = "nixpkgs";
         };
-
-        anyrun.url = "github:anyrun-org/anyrun";
     };
 
     outputs = inputs @ { self, parts, ... }: let
