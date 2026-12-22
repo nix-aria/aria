@@ -5,6 +5,13 @@
             exec nh os switch "$@"
         '';
 
+        update = lib.mkDefault ''
+            ${self.lib.setup-nix-github-token}
+            cd "''${ARIA_FLAKE:?ARIA_FLAKE is not set}"
+            echo "Updating..."
+            exec nix flake update "$@"
+        '';
+
         upgrade = lib.mkDefault ''
             update
             exec rebuild "$@"
@@ -22,12 +29,7 @@
         };
 
         config = {
-            scripts.update = lib.mkOptionDefault ''
-                ${self.lib.setup-nix-github-token}
-                cd ${lib.escapeShellArg config.aria.flake}
-                echo "Updating..."
-                exec nix flake update "$@"
-            '';
+            environment.variables.ARIA_FLAKE = config.aria.flake;
 
             programs.nh = {
                 enable = lib.mkForce true;
