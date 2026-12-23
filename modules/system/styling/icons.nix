@@ -16,6 +16,7 @@
             '';
         };
     in {
+        xdg.icons.enable = true;
         environment.systemPackages = [
             YAMIS
         ];
