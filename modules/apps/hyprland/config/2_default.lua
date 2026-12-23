@@ -6,11 +6,6 @@ Env({
     XDG_SESSION_DESKTOP = "Hyprland",
     XDG_SESSION_TYPE = "wayland",
 
-    XCURSOR_THEME = "Moga-Cursor",
-    XCURSOR_SIZE = "24",
-    HYPRCURSOR_THEME = "Moga-Cursor",
-    HYPRCURSOR_SIZE = "24",
-
     HYPRSHOT_DIR = "Pictures/Screenshots/",
 })
 
@@ -18,31 +13,9 @@ Autostart(
     "dbus-update-activation-environment --systemd --all",
     "aria-wallpaper-update --instant",
 
+    "anyrun daemon",
     "waybar",
     "systemctl --user start swaync.service"
-)
-
-Programs:Register(
-    {
-        id = "anyrun",
-        commands = {
-            daemon = {
-                "anyrun daemon",
-                tags = { "autostart" },
-            },
-            start = {
-                "anyrun"
-            },
-        },
-    },
-    {
-        id = "hyprshot",
-        commands = {
-            region = { "hyprshot -m region --freeze" },
-            window = { "hyprshot -m window --freeze" },
-            screen = { "hyprshot -m output --freeze" }
-        }
-    }
 )
 
 LayerRules({
@@ -64,7 +37,7 @@ Binds(
     { { SUPER, Q },          "foot" },
     { { SUPER, E },          "nautilus" },
 
-    { { SUPER, R },          Programs("anyrun").Start },
+    { { SUPER, R },          "anyrun" },
     { { SUPER, SHIFT, R },   "aria-picker" },
 
     { { SUPER, V },          Window.tag({ tag = "no_share" }) },
@@ -77,9 +50,9 @@ Binds(
     { { SUPER, S },          Layout("rotatesplit") },
     { { SUPER, D },          Layout("swapsplit") },
 
-    { { "",    PRINT },      Programs("hyprshot").Region },
-    { { SHIFT, PRINT },      Programs("hyprshot").Window },
-    { { CTRL,  PRINT },      Programs("hyprshot").Screen },
+    { { "",    PRINT },      "hyprshot -m region --freeze" },
+    { { SHIFT, PRINT },      "hyprshot -m window --freeze" },
+    { { CTRL,  PRINT },      "hyprshot -m output --freeze" },
 
     { { CTRL,  SHIFT, ESC }, "gnome-system-monitor" },
 

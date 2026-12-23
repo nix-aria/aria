@@ -22,7 +22,7 @@
         '';
     };
 
-    flake.nixosModules.nh = { config, ... }: {
+    flake.nixosModules.build-scripts = { config, ... }: {
         options.aria.flake = lib.mkOption {
             type = lib.types.singleLineStr;
             default = "";

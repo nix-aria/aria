@@ -65,55 +65,6 @@ Binds = function(...)
     lib.mapi({ ... }, function(_, bind) Bind(table.unpack(bind)) end)
 end
 
-Program = {
-    __index = {
-        ForCommand = function(self, f)
-            lib.map(self.commands, f)
-            return self
-        end,
-
-        ForTaggedCommand = function(self, tag, f)
-            self:ForCommand(function(name, command)
-                if type(command.tags) == "table" then
-                    for _,ctag in ipairs(command.tags) do
-                        if ctag == tag then
-                            f(name, command)
-                        end
-                    end
-                end
-            end)
-            return self
-        end,
-
-        Set = function(self, commands)
-            for name, command in pairs(commands) do
-                self[name] = command
-                self[lib.toPascalCase(name)] = command[1] or ""
-            end
-            return self
-        end
-    }
-}
-
-Programs = setmetatable({
-    Registered = {},
-    Register = function(self, ...)
-        for _, program in ipairs({ ... }) do
-            self.Registered[program.id] = setmetatable(program, Program):Set(program.commands)
-        end
-    end,
-
-    Get = function(self, id) return self.Registered[id] end,
-
-    ForEach = function(self, f)
-        lib.map(self.Registered, function(_,p) f(p) end)
-    end
-}, {
-    __call = function(self, id)
-        return self:Get(id)
-    end
-})
-
 AUTOSTART = {}
 Autostart = function(...)
     for _,command in ipairs({...}) do
@@ -125,30 +76,21 @@ hl.on("hyprland.start", function()
     for _,command in ipairs(AUTOSTART) do
         hl.exec_cmd(command)
     end
-
-    Programs:ForEach(function(program)
-        program:ForTaggedCommand("autostart", function(_, command)
-            hl.exec_cmd(command[1])
-        end)
-    end)
 end)
 
 Input = function(input)
     Config({
         input = {
             kb_layout = lib.join(input.layouts or { "us" }, ", "),
-            sensitivity = input.sensitivity or input.sensivity or 1,
+            sensitivity = input.sensitivity or 1,
 
             kb_variant = "",
             kb_model = "",
             kb_options = lib.join(input.options or { "grp:alt_shift_toggle" }, ","),
-            kb_rules = "",
-
-            follow_mouse = 1,
+            kb_rules = ""
         }
     })
 end
-Input({})
 
 MONITORS = {}
 DEFAULT_MONITOR = nil

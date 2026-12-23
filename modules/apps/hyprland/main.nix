@@ -1,13 +1,43 @@
 { lib, ... }: {
     flake.apps.hyprland = {
         settings = {
+            autostart = [];
+            binds = {};
+            monitors = {};
+
+            input = {
+                layouts = [];
+                sensitivity = 0;
+                options = [];
+            };
             extraConfig = "";
         };
 
-        module = { apps, pkgs, ... }: {
+        module = { apps, pkgs, ... }: let
+            settings = apps.hyprland.settings;
+            join = lib.concatMapStringsSep ",";
+        in with builtins; {
             environment.etc."aria/hyprland.lua".text = lib.concatStringsSep "\n" (
-                (map builtins.readFile (lib.filesystem.listFilesRecursive ./config))
-                ++ [ apps.hyprland.settings.extraConfig ]
+                (map readFile (lib.filesystem.listFilesRecursive ./config))
+                ++ [
+                    ''
+                    Autostart(${join toJSON settings.autostart})
+                    Binds(${join (bind: ''{{${bind.name}},${toJSON bind.value}}'') (lib.attrsToList settings.binds)})
+                    Input({
+                        layouts = {${join toJSON settings.input.layouts}},
+                        options = {${join toJSON settings.input.options}},
+                        sensitivity = ${toJSON settings.input.sensitivity}
+                    })
+                    Monitors(${lib.generators.toLua {} (lib.mapAttrs (_: mon: {
+                      mode = mon.mode or "preferred";
+                      position = mon.position or "auto";
+                      default = mon.default or false;
+                    } // lib.optionalAttrs ((mon.workspaces or null) != null) {
+                      inherit (mon) workspaces;
+                    }) settings.monitors)})
+                    ${settings.extraConfig}
+                    ''
+                ]
             );
 
             pickers.power.commands = {

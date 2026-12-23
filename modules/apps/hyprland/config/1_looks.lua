@@ -29,6 +29,10 @@ Config({
             passes = 4,
         },
     },
+
+    input = {
+        follow_mouse = 1
+    }
 })
 
 WindowRules(

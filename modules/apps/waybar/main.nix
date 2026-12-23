@@ -1,4 +1,4 @@
-{ ... }: {
+{ lib, ... }: {
     flake.apps.waybar = {
         module = { pkgs, ... }: {
             pickers.actions.commands = {

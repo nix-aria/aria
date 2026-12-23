@@ -15,7 +15,15 @@ in {
             '';
         };
     in {
-        environment.systemPackages = [ cursor ];
+        environment = {
+            systemPackages = [ cursor ];
+            variables = {
+                XCURSOR_THEME = cursor_name;
+                XCURSOR_SIZE = "24";
+                HYPRCURSOR_THEME = cursor_name;
+                HYPRCURSOR_SIZE = "24";
+            };
+        };
     };
 
     flake.homeModules.cursor = { ... }: {
