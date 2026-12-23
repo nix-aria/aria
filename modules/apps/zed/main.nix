@@ -2,6 +2,7 @@
     flake.apps.zed = {
         settings = {
             defaultConfig = true;
+            codeAlias = true;
         };
 
         module = { pkgs, ... }: {
@@ -18,7 +19,7 @@
                 hash = "sha256-WXDHtILNESzEP96ynzoMrtA3fvUlAN+7gj0t/7/fYUA=";
             };
         in {
-            aria.shell.aliases = {
+            aria.shell.aliases = lib.mkIf apps.zed.settings.codeAlias {
                 code = lib.mkDefault "zeditor";
             };
 
