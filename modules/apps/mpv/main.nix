@@ -1,5 +1,9 @@
-{ ... }: {
+{ lib, ... }: {
     flake.apps.mpv = {
+        settings = {
+            defaultConfig = true;
+        };
+
         module = { pkgs, ... }: {
             environment.systemPackages = with pkgs; [
                 (mpv.override {
@@ -19,8 +23,8 @@
             ];
         };
 
-        homeModule = { ... }: {
-            xdg.config.files = {
+        homeModule = { apps, ... }: {
+            xdg.config.files = lib.mkIf apps.mpv.settings.defaultConfig {
                 "mpv/mpv.conf".source = ./mpv.conf;
 
                 "mpv/script-opts/uosc.conf".source = ./scripts/uosc.conf;
