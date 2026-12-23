@@ -98,9 +98,9 @@ in {
             );
 
             pickers.power.commands = {
-                shutdown.command = ''hyprshutdown --no-exit --post-cmd "shutdown now" -t "Shutting down..."'';
-                reboot.command = ''hyprshutdown --no-exit --post-cmd "systemctl reboot" -t "Restarting..."'';
-                logout.command = ''hyprshutdown --no-exit --post-cmd "sudo pkill -u $\{USER}" -t "Logging off..."'';
+                shutdown.command = ''hyprshutdown --post-cmd "shutdown now" -t "Shutting down..."'';
+                reboot.command = ''hyprshutdown --post-cmd "systemctl reboot" -t "Restarting..."'';
+                logout.command = ''hyprshutdown -t "Logging off..."'';
             };
 
             environment.systemPackages = [
