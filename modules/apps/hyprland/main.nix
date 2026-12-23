@@ -1,9 +1,26 @@
 { lib, ... }: let
     command = cmd: { command = cmd; type = "command"; };
-in {
-    flake.lib.hypr-command = command;
+    toLua = lib.generators.toLua { multiline = false; };
 
+    actions = {
+        close = command "Window.close()";
+        kill = command "Window.kill()";
+        drag = command "Window.drag(), { mouse = true }";
+        resize = command "Window.resize(), { mouse = true }";
+
+        tag = tag: command "Window.tag(${toLua { inherit tag; }})";
+        float = action: command "Window.float(${toLua { inherit action; }})";
+        fullscreen = { mode ? "fullscreen", action ? "toggle" }:
+            command "Window.fullscreen(${toLua { inherit mode action; }})";
+
+        move = direction: command "Window.move({ direction = ${direction} })";
+
+        layout = op: command "Layout(${builtins.toJSON op})";
+    };
+in {
     flake.apps.hyprland = {
+        inherit command actions;
+
         settings = {
             autostart = [];
             monitors = {};
@@ -15,15 +32,15 @@ in {
                 "SUPER, R" = "anyrun";
                 "SUPER, SHIFT, R" = "aria-picker";
 
-                "SUPER, V" = command ''Window.tag({ tag = "no_share" })'';
-                "SUPER, F" = command ''Window.float({ action = "toggle" })'';
+                "SUPER, V" = actions.tag "no_share";
+                "SUPER, F" = actions.float "toggle";
 
-                "SUPER, C" = command "Window.close()";
-                "SUPER, SHIFT, C" = command "Window.kill()";
+                "SUPER, C" = actions.close;
+                "SUPER, SHIFT, C" = actions.kill;
 
-                "SUPER, A" = command ''Layout("togglesplit")'';
-                "SUPER, S" = command ''Layout("rotatesplit")'';
-                "SUPER, D" = command ''Layout("swapsplit")'';
+                "SUPER, A" = actions.layout "togglesplit";
+                "SUPER, S" = actions.layout "rotatesplit";
+                "SUPER, D" = actions.layout "swapsplit";
 
                 "\"\", PRINT" = "hyprshot -m region --freeze";
                 "SHIFT, PRINT" = "hyprshot -m window --freeze";
@@ -31,13 +48,13 @@ in {
 
                 "CTRL, SHIFT, ESC" = "gnome-system-monitor";
 
-                "SUPER, LEFT" = command "Window.move({ direction = LEFT })";
-                "SUPER, RIGHT" = command "Window.move({ direction = RIGHT })";
+                "SUPER, LEFT" = actions.move "LEFT";
+                "SUPER, RIGHT" = actions.move "RIGHT";
 
-                "SUPER, DOWN" = command ''Window.fullscreen({ mode = "fullscreen", action = "toggle" })'';
+                "SUPER, DOWN" = actions.fullscreen {};
 
-                "SUPER, LMB" = command "Window.drag(), { mouse = true }";
-                "SUPER, RMB" = command "Window.resize(), { mouse = true }";
+                "SUPER, LMB" = actions.drag;
+                "SUPER, RMB" = actions.resize;
             };
 
             input = {

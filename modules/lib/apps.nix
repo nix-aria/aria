@@ -21,6 +21,7 @@ in {
     flake.lib.mkDefaultApps = mkDefaultApps;
 
     flake.types.app = types.submodule {
+        freeformType = types.lazyAttrsOf types.anything;
         options = {
             enable = mkOption { type = types.bool; default = true; };
             settings = mkOption {
