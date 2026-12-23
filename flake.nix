@@ -18,10 +18,10 @@
         importlib = import ./import.nix { inherit inputs; };
     in
         parts.lib.mkFlake { inherit inputs; } {
+            flake = { import = importlib; };
             imports = builtins.concatMap importlib.list [
                 ./modules/lib
                 ./modules/system
             ];
-            flake.import = importlib;
         };
 }
