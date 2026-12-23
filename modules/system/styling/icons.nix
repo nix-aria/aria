@@ -6,8 +6,8 @@
 
             src = pkgs.fetchgit {
                 url = "https://bitbucket.org/dirn-typo/yet-another-monochrome-icon-set.git";
-                rev = "7f40756b75d3fb22b6a1cf685f472ea855a09956";
-                sha256 = "sha256-aKBGmpF5GjhV1Jql4Pd3f+v8GIWm7awqN9OLVv5mtHQ=";
+                rev = "7f963ebde1005816085b9c9d1b5c9817b0a43616";
+                sha256 = "sha256-jy6pNf1oygrlwH5zWXIE1qcINSCeOHXStMZCv1BCMho=";
             };
 
             installPhase = ''
