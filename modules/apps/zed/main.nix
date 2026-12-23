@@ -8,13 +8,19 @@
             ];
         };
 
-        homeModule = { ... }: {
+        homeModule = { pkgs, ... }: let
+            theme = pkgs.fetchurl {
+                url = "https://raw.githubusercontent.com/Sha1rholder/polycarbonate-dark-theme/e18461d8d212e7a60fb3ac51019d99dea275e62b/themes/polycarbonate-dark-theme.json";
+                hash = "sha256-WXDHtILNESzEP96ynzoMrtA3fvUlAN+7gj0t/7/fYUA=";
+            };
+        in {
             aria.shell.aliases = {
                 code = lib.mkDefault "zeditor";
             };
 
             xdg.config.files = {
                 "zed/settings.json".source = ./settings.json;
+                "zed/themes/polycarbonate-dark-theme.json".source = theme;
             };
         };
     };
