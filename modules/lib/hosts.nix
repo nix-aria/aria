@@ -26,7 +26,7 @@ in {
     in args.inputs.nixpkgs.lib.nixosSystem {
         specialArgs = { inherit (args) inputs; inherit (host) apps; };
         modules = (attrValues self.nixosModules)
-            ++ (attrValues (args.config.flake.nixosModules or {}))
+            ++ (attrValues args.config.flake.global.modules)
             ++ (attrValues host.modules)
             ++ (mapAttrsToList (_: app: app.module) enabledApps)
             ++ (concatMap (user: attrValues user.modules) host.users)
@@ -34,7 +34,7 @@ in {
             { pkgs, ... }: {
                 hjem.specialArgs.apps = host.apps;
                 hjem.extraModules = (attrValues self.homeModules)
-                    ++ (attrValues (args.config.flake.homeModules or {}))
+                    ++ (attrValues args.config.flake.global.homeModules)
                     ++ (attrValues host.homeModules)
                     ++ (mapAttrsToList (_: app: app.homeModule) enabledApps);
 
@@ -76,6 +76,17 @@ in {
     } // host.extra;
 
     flake.flakeModules.hosts = args @ { config, ... }: {
+        options.flake.global = {
+            modules = mkOption {
+                type = types.lazyAttrsOf self.types.module;
+                default = {};
+            };
+            homeModules = mkOption {
+                type = types.lazyAttrsOf self.types.homeModule;
+                default = {};
+            };
+        };
+
         options.flake.hosts = mkOption {
             type = types.lazyAttrsOf (types.submodule [
                 hostModule
