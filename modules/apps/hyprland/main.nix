@@ -55,6 +55,20 @@ in {
 
                 "SUPER, LMB" = actions.drag;
                 "SUPER, RMB" = actions.resize;
+
+                "\"\", XF86AUDIORAISEVOLUME" = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+";
+                "\"\", XF86AUDIOLOWERVOLUME" = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+                "\"\", XF86AUDIOMUTE" = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+                "\"\", XF86AUDIOMICMUTE" = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+
+                "\"\", XF86AUDIOPLAY" = "playerctl play-pause";
+                "\"\", XF86AUDIOPAUSE" = "playerctl play-pause";
+                "\"\", XF86AUDIOSTOP" = "playerctl stop";
+                "\"\", XF86AUDIONEXT" = "playerctl next";
+                "\"\", XF86AUDIOPREV" = "playerctl previous";
+
+                "\"\", XF86MONBRIGHTNESSUP" = "brightnessctl set 5%+";
+                "\"\", XF86MONBRIGHTNESSDOWN" = "brightnessctl set 5%-";
             };
 
             input = {
@@ -106,6 +120,8 @@ in {
             environment.systemPackages = [
                 pkgs.hyprshot
                 pkgs.hyprshutdown
+                pkgs.playerctl
+                pkgs.brightnessctl
             ];
 
             programs.hyprland = {
