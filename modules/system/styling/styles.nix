@@ -127,6 +127,7 @@
             @define-color popover_fg_color #ffffff;
 
             window { background-color: #000000; }
+            window.popup { background-color: transparent; }
 
             decoration,
             decoration:backdrop {
@@ -178,6 +179,7 @@
                 --window-border: none;
             }
             window { background-color: #000000; }
+            window.popup { background-color: transparent; }
 
             popover > contents {
                 background-color: #000000;

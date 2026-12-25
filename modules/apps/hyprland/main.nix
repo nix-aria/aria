@@ -27,7 +27,7 @@ in {
 
             binds = {
                 "SUPER, Q" = "afoot";
-                "SUPER, E" = "nautilus";
+                "SUPER, E" = "nautilus --new-window";
 
                 "SUPER, R" = "anyrun";
                 "SUPER, SHIFT, R" = "aria-picker";

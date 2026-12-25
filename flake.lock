@@ -22,11 +22,11 @@
     },
     "hjem": {
       "locked": {
-        "lastModified": 1797873281,
-        "narHash": "sha256-f4tUuGE+zuvBEMifYai9OQWBYDt2Q3guUjsIAYEc3Bs=",
+        "lastModified": 1797893435,
+        "narHash": "sha256-+5q3fywYudV5pjITIm0pvjIQrTkbWcf6xDuSGXxgWlg=",
         "owner": "nix-aria",
         "repo": "smoll-jem",
-        "rev": "313c1a808e1bff17010509cb4c13ca3c970d8893",
+        "rev": "1bdcba29d6b8f781f28a824f3e694241f53e3cf4",
         "type": "github"
       },
       "original": {
