@@ -29,7 +29,7 @@ TranslucentLayers(
 )
 
 Translucent(
-    "foot",
+    "afoot",
     "org.gnome.Nautilus"
 )
 

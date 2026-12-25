@@ -12,6 +12,11 @@
             url = "github:nix-community/nix-index-database";
             inputs.nixpkgs.follows = "nixpkgs";
         };
+
+        afoot = {
+            url = "github:nix-aria/afoot";
+            inputs.nixpkgs.follows = "nixpkgs";
+        };
     };
 
     outputs = inputs @ { self, parts, ... }: let

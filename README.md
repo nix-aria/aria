@@ -15,6 +15,6 @@ Opinionated NixOS configuration bundled with tools that help you to create your 
 | App Picker     | Anyrun   |
 | Bar            | Waybar   |
 | File Manager   | Nautilus |
-| Terminal       | Foot     |
+| Terminal       | Afoot    |
 | Shell          | ZSH      |
 | Editor         | Zed      |

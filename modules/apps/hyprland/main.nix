@@ -26,7 +26,7 @@ in {
             monitors = {};
 
             binds = {
-                "SUPER, Q" = "foot";
+                "SUPER, Q" = "afoot";
                 "SUPER, E" = "nautilus";
 
                 "SUPER, R" = "anyrun";
