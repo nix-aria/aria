@@ -16,7 +16,7 @@ Config(
     show_results_immediately: true,
 
     hide_icons: true,
-    hide_plugin_info: false,
+    hide_plugin_info: true,
     max_entries: None,
 
     keybinds: [
