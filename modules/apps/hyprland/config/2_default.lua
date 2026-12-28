@@ -30,7 +30,8 @@ TranslucentLayers(
 
 Translucent(
     "afoot",
-    "org.gnome.Nautilus"
+    "org.gnome.Nautilus",
+    "org.gnome.FileRoller"
 )
 
 for i = 1, 10 do

@@ -6,6 +6,8 @@
         environment.systemPackages = with pkgs; [
             # packages
             nautilus
+            file-roller
+            papers
             pavucontrol
             qpwgraph
             gnome-system-monitor

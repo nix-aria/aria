@@ -50,6 +50,8 @@ in {
         audio = mkDefault "mpv.desktop";
         video = mkDefault "mpv.desktop";
         photos = mkDefault "mpv.desktop";
+        pdf = mkDefault "org.gnome.Papers.desktop";
+        archives = mkDefault "org.gnome.FileRoller.desktop";
     };
 
     flake.flakeModules.defaults = {

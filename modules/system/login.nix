@@ -1,5 +1,9 @@
 { ... }: {
-    flake.nixosModules.login = { pkgs, ... }: {
+    flake.nixosModules.login = { pkgs, ... }: let
+        sessionWrapper = pkgs.writeShellScript "tuigreet-session-wrapper" ''
+            exec "$@" > /dev/null 2>&1
+        '';
+    in {
         services.greetd = {
             enable = true;
             restart = false;
@@ -13,6 +17,9 @@
         };
 
         environment.etc."tuigreet/config.toml".text = ''
+            [session]
+            session_wrapper = "${sessionWrapper}"
+
             [display]
             issue = false
             show_time = false
