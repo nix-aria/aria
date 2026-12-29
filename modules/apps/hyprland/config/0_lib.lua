@@ -350,9 +350,3 @@ MOUSE_DOWN  = "mouse_down"
 MOUSE_LEFT  = "mouse_left"
 MOUSE_RIGHT = "mouse_right"
 CATCHALL = "catchall"
-
-hl.on("window.minimize", function(window, requesting_minimize)
-    if requesting_minimize and window and window.fullscreen == 0 then
-        hl.dispatch(hl.dsp.window.close({ window = window }))
-    end
-end)
