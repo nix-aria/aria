@@ -11,7 +11,11 @@
                         uosc
                         thumbfast
 
-                        visualizer
+                        (buildLua {
+                            pname = "visualizer";
+                            version = "local";
+                            src = ./plugins;
+                        })
 
                         sponsorblock
                         quality-menu
@@ -27,8 +31,8 @@
             xdg.config.files = lib.mkIf apps.mpv.settings.defaultConfig {
                 "mpv/mpv.conf".source = ./mpv.conf;
 
-                "mpv/script-opts/uosc.conf".source = ./scripts/uosc.conf;
-                "mpv/script-opts/visualizer.conf".source = ./scripts/visualizer.conf;
+                "mpv/script-opts/uosc.conf".source = ./options/uosc.conf;
+                "mpv/script-opts/visualizer.conf".source = ./options/visualizer.conf;
             };
         };
     };
