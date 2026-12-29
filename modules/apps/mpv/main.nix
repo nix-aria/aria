@@ -15,6 +15,7 @@
                             pname = "visualizer";
                             version = "local";
                             src = ./plugins;
+                            scriptPath = "visualizer";
                         })
 
                         sponsorblock
