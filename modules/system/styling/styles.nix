@@ -181,6 +181,17 @@
             window { background-color: #000000; }
             window.popup { background-color: transparent; }
 
+            window.nautilus-window {
+                --window-bg-color: rgba(0, 0, 0, 0.865);
+                --view-bg-color: transparent;
+                --headerbar-bg-color: transparent;
+                --headerbar-backdrop-color: transparent;
+                --sidebar-bg-color: transparent;
+                --sidebar-backdrop-color: transparent;
+                background-color: rgba(0, 0, 0, 0.865);
+                backdrop-filter: blur(20px);
+            }
+
             popover > contents {
                 background-color: #000000;
                 color: #ffffff;

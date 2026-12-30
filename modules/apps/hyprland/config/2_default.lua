@@ -30,7 +30,6 @@ TranslucentLayers(
 
 Translucent(
     "afoot",
-    "org.gnome.Nautilus",
     "org.gnome.FileRoller"
 )
 
