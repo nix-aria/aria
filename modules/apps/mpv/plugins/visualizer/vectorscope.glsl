@@ -40,40 +40,397 @@
 //!MAXIMUM 2
 0
 
+//!PARAM viz_fps
+//!TYPE DYNAMIC float
+//!MINIMUM 1.0
+//!MAXIMUM 1000.0
+144.0
+
+//!PARAM viz_paused
+//!TYPE DYNAMIC int
+//!MINIMUM 0
+//!MAXIMUM 1
+0
+
+//!PARAM viz_reset
+//!TYPE DYNAMIC int
+//!MINIMUM 0
+//!MAXIMUM 2147483647
+0
+
+//!PARAM viz_smooth
+//!TYPE DYNAMIC float
+//!MINIMUM 0.0
+//!MAXIMUM 1.0
+0.65
+
+//!PARAM viz_react
+//!TYPE DYNAMIC float
+//!MINIMUM 0.0
+//!MAXIMUM 2.0
+1.0
+
+//!PARAM viz_react_band
+//!TYPE DYNAMIC int
+//!MINIMUM 0
+//!MAXIMUM 5
+0
+
+//!PARAM viz_scale_mode
+//!TYPE DYNAMIC int
+//!MINIMUM 0
+//!MAXIMUM 3
+0
+
+//!PARAM viz_zoom
+//!TYPE DYNAMIC float
+//!MINIMUM 0.0
+//!MAXIMUM 10.0
+1.0
+
+//!PARAM viz_persistence
+//!TYPE DYNAMIC float
+//!MINIMUM 0.1
+//!MAXIMUM 5.0
+1.0
+
+//!PARAM viz_quality
+//!TYPE DYNAMIC int
+//!MINIMUM 2
+//!MAXIMUM 5
+4
+
+//!BUFFER VIZ_STATE
+//!STORAGE
+//!VAR uint initialized
+//!VAR uint last_reset
+//!VAR uint ring_head
+//!VAR vec2 ring[1024]
+//!VAR vec2 prev_pts[256]
+//!VAR vec2 smooth_pts[256]
+//!VAR float rms_smooth
+//!VAR float auto_gain
+//!VAR float react_fast
+//!VAR float react_slow
+//!VAR float drop_env
+//!VAR float high_env
+//!VAR uint accum_r[589824]
+//!VAR uint accum_g[589824]
+//!VAR uint accum_b[589824]
+
 //!HOOK MAIN
 //!BIND HOOKED
+//!BIND VIZ_STATE
+//!SAVE VIZ_PCM
+//!WIDTH 256
+//!HEIGHT 1
+//!COMPUTE 64 1
+//!DESC Scope decode
+
+// Each SAVE is bound by the next dispatch to order accesses to VIZ_STATE.
+void hook() {
+    uint i = gl_GlobalInvocationID.x;
+    imageStore(out_image, ivec2(i, 0), vec4(0.0));
+    if (viz_paused != 0) return;
+
+    vec2 pcm = vec2(0.0);
+    for (int y = 0; y < 256; y++) {
+        vec2 uv = (vec2(i, y) + 0.5) * HOOKED_pt;
+        if (HOOKED_tex(uv).r > 0.25) pcm.x = (128.0 - float(y)) / 128.0;
+        if (HOOKED_tex(uv + vec2(0.0, 256.0 * HOOKED_pt.y)).r > 0.25)
+            pcm.y = (128.0 - float(y)) / 128.0;
+    }
+    uint head = initialized == 1u && last_reset == uint(viz_reset) ? ring_head : 0u;
+    ring[(head + i) & 1023u] = pcm;
+}
+
+//!HOOK MAIN
+//!BIND HOOKED
+//!BIND VIZ_PCM
+//!BIND VIZ_STATE
+//!SAVE VIZ_PATH
+//!WIDTH 256
+//!HEIGHT 1
+//!COMPUTE 256 1
+//!DESC Scope analyze and path lerp
+
+shared vec2 candidate[384];
+shared vec2 previous[256];
+shared vec2 blended[256];
+shared vec2 work[256];
+shared float gain;
+shared float alpha;
+shared float correction;
+
+vec2 sumPairs(uint i, vec2 value) {
+    work[i] = value;
+    barrier();
+    for (uint n = 128u; n > 0u; n >>= 1u) {
+        if (i < n) work[i] += work[i + n];
+        barrier();
+    }
+    vec2 result = work[0];
+    barrier();
+    return result;
+}
+
+vec2 project(vec2 lr) {
+    vec2 a = abs(lr);
+    if (viz_scale_mode == 0) lr = sign(lr) * sqrt(a);
+    if (viz_scale_mode == 2) lr = sign(lr) * pow(a, vec2(1.0 / 3.0));
+    if (viz_scale_mode == 3) lr = sign(lr) * log2(1.0 + a);
+    if (viz_mode == 1) return lr;
+    vec2 ms = vec2(lr.x - lr.y, -lr.x - lr.y);
+    if (viz_mode == 2) {
+        // Fold the two half-cycles into an upright stereo fan.
+        if (ms.y > 0.0) ms = -ms;
+        ms *= 0.707107 / (1.0 + 0.32 * abs(lr.x * lr.y));
+        return vec2(ms.x, 1.0 + 2.0 * ms.y);
+    }
+    return ms * 0.5;
+}
+
+float follow(float old, float level, float dt, float attack, float release) {
+    return mix(old, level, 1.0 - exp(-dt / (level > old ? attack : release)));
+}
+
+void hook() {
+    uint i = gl_LocalInvocationID.x;
+    imageStore(out_image, ivec2(i, 0), vec4(0.0));
+    if (viz_paused != 0) return;
+
+    float dt = 1.0 / viz_fps;
+    bool clear = initialized != 1u || last_reset != uint(viz_reset);
+    uint head = clear ? 0u : ring_head;
+    previous[i] = clear ? vec2(0.0) : smooth_pts[i];
+    if (clear) {
+        // Decode already filled the first block. Invalidate only older history.
+        ring[256u + i] = ring[512u + i] = ring[768u + i] = vec2(0.0);
+    }
+    memoryBarrierBuffer();
+    barrier();
+
+    // One invocation per log-frequency bin. Row 512 is the newest spectrum.
+    const ivec2 bands[6] = ivec2[6](ivec2(10, 72), ivec2(4, 42), ivec2(85, 165),
+                                    ivec2(175, 248), ivec2(4, 248), ivec2(256, 256));
+    ivec2 band = bands[viz_react_band];
+    vec2 bin = HOOKED_tex((vec2(i, 512) + 0.5) * HOOKED_pt).rg;
+    float energy = dot(bin, vec2(0.5));
+    vec2 levels = sumPairs(i, vec2(int(i) >= band.x && int(i) <= band.y ? energy : 0.0,
+                                   i >= 175u && i <= 248u ? energy : 0.0));
+    if (i == 0u) {
+        ring_head = (head + 256u) & 1023u;
+        float level = levels.x / float(band.y - band.x + 1);
+        float fast = follow(clear ? 0.0 : react_fast, level, dt, 0.012, 0.145);
+        float slow = follow(clear ? level : react_slow, level, dt, 1.8, 1.8);
+        float surge = max(fast - 0.90 * slow, 0.0);
+        float drop = follow(clear ? 0.0 : drop_env, surge + 0.50 * fast, dt, 0.010, 0.18);
+        react_fast = fast;
+        react_slow = slow;
+        drop_env = drop;
+        high_env = follow(clear ? 0.0 : high_env, levels.y / 74.0, dt, 0.012, 0.095);
+        float punch = viz_react_band == 5 ? 0.0 : min(viz_react, 1.0) * smoothstep(0.24, 0.75, drop);
+        float tau = 0.085 * pow(viz_smooth, 2.25);
+        alpha = clear ? 1.0 : 1.0 - exp(-dt * (1.0 + 0.40 * punch) / max(tau, 0.00001));
+    }
+
+    // Cache all overlapping windows once. A shift of 128 ends on the
+    // newest sample, a shift of 0 starts 768 samples back.
+    for (uint j = i; j < 384u; j += 256u) {
+        uint k = (head + 512u + j * 2u) & 1023u;
+        candidate[j] = project(0.5 * (ring[k] + ring[k + 1u]));
+    }
+    barrier();
+    vec2 p = candidate[128u + i];
+    vec2 sampleLR = ring[(head + i) & 1023u];
+    vec2 power = sumPairs(i, vec2(dot(p, p), dot(sampleLR, sampleLR))) / 256.0;
+    if (i == 0u) {
+        float desired = clamp(0.54 * inversesqrt(max(power.x, 0.0001)), 0.5, 5.0);
+        gain = follow(clear ? 1.0 : auto_gain, desired, dt, 0.45, 0.04);
+        auto_gain = gain;
+        if (viz_zoom > 0.001) gain = viz_zoom;
+    }
+    barrier();
+
+    // Phase lock at two-sample resolution. Prefer the freshest window on ties.
+    float score = 1e10;
+    if (i <= 128u) {
+        score = 0.0001 * float(128u - i);
+        if (!clear) {
+            for (uint j = 0u; j < 256u; j += 4u) {
+                vec2 d = candidate[i + j] * gain - previous[j];
+                score += dot(d, d);
+            }
+        }
+    }
+    work[i] = vec2(score, float(i));
+    barrier();
+    for (uint n = 128u; n > 0u; n >>= 1u) {
+        if (i < n && work[i + n].x < work[i].x) work[i] = work[i + n];
+        barrier();
+    }
+    vec2 point = candidate[uint(work[0].y) + i] * gain;
+    // Polar coordinates have a nonzero origin. Suppress the idle beam.
+    if (viz_mode == 2) point *= smoothstep(0.0, 0.0001, power.y);
+    prev_pts[i] = clear ? point : previous[i];
+    blended[i] = mix(previous[i], point, alpha);
+    barrier();
+    vec2 neighbors = blended[max(int(i) - 1, 0)] + blended[min(i + 1u, 255u)];
+    vec2 filtered = 0.64 * blended[i] + 0.18 * neighbors;
+    vec2 rms = sqrt(sumPairs(i, vec2(dot(point, point), dot(filtered, filtered))) / 256.0);
+    if (i == 0u) {
+        float envelope = mix(clear ? 0.0 : rms_smooth, rms.x, alpha);
+        rms_smooth = envelope;
+        correction = clamp(envelope / max(rms.y, 0.0001), 0.85, 1.30) * smoothstep(0.0, 0.01, envelope);
+    }
+    barrier();
+    smooth_pts[i] = filtered * correction;
+}
+
+//!HOOK MAIN
+//!BIND VIZ_PATH
+//!BIND VIZ_STATE
+//!SAVE VIZ_DECAY
+//!COMPONENTS 1
+//!WIDTH 768
+//!HEIGHT 768
+//!COMPUTE 16 16
+//!DESC Scope canvas decay
+
+void hook() {
+    uvec2 xy = gl_GlobalInvocationID.xy;
+    imageStore(out_image, ivec2(xy), vec4(0.0));
+    if (viz_paused != 0) return;
+    uint idx = xy.y * 768u + xy.x;
+    if (initialized != 1u || last_reset != uint(viz_reset)) {
+        accum_r[idx] = accum_g[idx] = accum_b[idx] = 0u;
+        return;
+    }
+    uvec3 age = uvec3(accum_r[idx], accum_g[idx], accum_b[idx]);
+    if ((age.r | age.g | age.b) == 0u) return;
+    vec3 decay = exp(-1.0 / (viz_fps * viz_persistence * vec3(0.022, 0.075, 0.220)));
+    age = uvec3(vec3(age) * decay);
+    accum_r[idx] = age.r;
+    accum_g[idx] = age.g;
+    accum_b[idx] = age.b;
+}
+
+//!HOOK MAIN
+//!BIND VIZ_DECAY
+//!BIND VIZ_STATE
+//!SAVE VIZ_SPLAT
+//!WIDTH 256
+//!HEIGHT 1
+//!COMPUTE 1 1 1 64
+//!DESC Scope spline path splat
+
+void deposit(uint k, float weight, vec3 beam) {
+    uvec3 q = uvec3(beam * weight + 0.5);
+    atomicAdd(accum_r[k], q.r);
+    atomicAdd(accum_g[k], q.g);
+    atomicAdd(accum_b[k], q.b);
+}
+
+void splat(vec2 p, vec3 beam) {
+    if (any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, vec2(767.0)))) return;
+    uint k = uint(p.y) * 768u + uint(p.x);
+    vec2 f = fract(p);
+    deposit(k,        (1.0 - f.x) * (1.0 - f.y), beam);
+    deposit(k + 1u,   f.x * (1.0 - f.y), beam);
+    deposit(k + 768u, (1.0 - f.x) * f.y, beam);
+    deposit(k + 769u, f.x * f.y, beam);
+}
+
+vec2 vertex(uint i, float t) {
+    vec2 p = mix(prev_pts[i], smooth_pts[i], t);
+    // Compress overshoot near the rim without clipping moving peaks flat.
+    float radius = max(length(p), 0.78);
+    float excess = radius - 0.78;
+    p *= (0.78 + excess / (1.0 + 5.0 * excess)) / radius;
+    return 383.5 + 383.0 * p;
+}
+
+void hook() {
+    uint i = gl_GlobalInvocationID.x;
+    int lane = int(gl_LocalInvocationID.y);
+    // Share one response between the beam and bloom, including paused redraws.
+    if (lane == 0) {
+        if (viz_paused != 0 && (initialized != 1u || last_reset != uint(viz_reset))) {
+            imageStore(out_image, ivec2(i, 0), vec4(0.0));
+            return;
+        }
+        float strength = viz_react_band == 5 ? 0.0 : viz_react;
+        // The higher bands average over more, quieter bins than bass.
+        const float sensitivity[6] = float[6](1.0, 1.1, 2.1, 3.0, 1.85, 0.0);
+        float signal = (0.85 * react_fast + 0.55 * drop_env) * sensitivity[viz_react_band];
+        float drive = smoothstep(0.32, 0.90, signal);
+        float light = 1.0 + strength * mix(-0.32, 1.05, drive);
+        float sparkle = 1.0 + strength * 0.18 * smoothstep(0.01, 0.25, high_env);
+        float bloom = 1.0 + strength * mix(-0.28, 0.90, drive);
+        imageStore(out_image, ivec2(i, 0), vec4(light, sparkle, bloom, 1.0));
+    }
+    if (viz_paused != 0) return;
+    // Commit the reset only after the decay dispatch has seen it.
+    if (i == 0u && lane == 0) {
+        initialized = 1u;
+        last_reset = uint(viz_reset);
+    }
+    if (i == 255u || rms_smooth < 0.001) return;
+
+    // Balance deposition against each layer's lifetime, including at low FPS.
+    vec3 rate = 1.0 - exp(-1.0 / (viz_fps * vec3(0.022, 0.075, 0.220)));
+    float intensity = 8192.0 * smoothstep(0.001, 0.028, rms_smooth) / float(viz_quality);
+    vec3 flux = vec3(1.44, 1.62, 1.62) * intensity * rate;
+    // Share the temporal slices and spline substeps across 64 lanes per segment.
+    int s = lane % viz_quality + 1;
+    int stride = (64 - s) / viz_quality + 1;
+    float t = float(s) / float(viz_quality);
+    vec2 a = vertex(uint(max(int(i) - 1, 0)), t);
+    vec2 b = vertex(i, t);
+    vec2 c = vertex(i + 1u, t);
+    vec2 d = vertex(min(i + 2u, 255u), t);
+    vec2 m = 0.5 * (c - a);
+    vec2 n = 0.5 * (d - b);
+    vec2 u = 3.0 * (c - b) - 2.0 * m - n;
+    vec2 v = 2.0 * (b - c) + m + n;
+    float len = length(c - b);
+    int steps = clamp(int(ceil(1.08 * len + 0.15 * (length(m) + length(n)))), 1, 512);
+    // Cap total energy per segment even when all samples hit one pixel.
+    vec3 beam = flux * min(1.0 / (1.0 + 0.016 * len), 48.0 / float(steps));
+    for (int j = lane / viz_quality; j < steps; j += stride) {
+        float f = (float(j) + 0.5) / float(steps);
+        splat(b + f * (m + f * (u + f * v)), beam);
+    }
+}
+
+//!HOOK MAIN
+//!BIND VIZ_SPLAT
+//!BIND VIZ_STATE
 //!SAVE VIZ_CORE
 //!WIDTH OUTPUT.w
 //!HEIGHT OUTPUT.h
+//!COMPUTE 32 8
 //!DESC Scope beam
 
-// Catmull-Rom with the central two weights folded into a linear sample.
-// Omit the four small corner lobes and renormalize to preserve constant fields.
-vec3 trace(vec2 uv) {
-    vec2 pixel = uv * HOOKED_size - 0.5;
-    vec2 f = fract(pixel);
-    vec2 base = floor(pixel) + 0.5;
-    vec2 w0 = -0.5 * f * (1.0 - f) * (1.0 - f);
-    vec2 w3 = -0.5 * f * f * (1.0 - f);
-    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    vec2 w12 = 1.0 - w0 - w3;
-    vec2 a = (base - 1.0) * HOOKED_pt;
-    vec2 b = (base + w2 / w12) * HOOKED_pt;
-    vec2 c = (base + 2.0) * HOOKED_pt;
-    vec3 sum = HOOKED_tex(b).rgb * (w12.x * w12.y);
-    sum += HOOKED_tex(vec2(a.x, b.y)).rgb * (w0.x * w12.y);
-    sum += HOOKED_tex(vec2(c.x, b.y)).rgb * (w3.x * w12.y);
-    sum += HOOKED_tex(vec2(b.x, a.y)).rgb * (w12.x * w0.y);
-    sum += HOOKED_tex(vec2(b.x, c.y)).rgb * (w12.x * w3.y);
-    return clamp(sum / (w12.x + w12.y - w12.x * w12.y), 0.0, 1.0);
+vec3 phosphor(uint k) {
+    return vec3(accum_r[k], accum_g[k], accum_b[k]) / 8192.0;
 }
 
-vec4 hook() {
-    vec2 p = (HOOKED_pos - 0.5) * target_size / (min(target_size.x, target_size.y) * viz_scale);
-    if (viz_rotate == 1) p = vec2(p.y, -p.x);
-    if (max(abs(p.x), abs(p.y)) > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
-    vec3 age = trace(p + 0.5);
+vec3 trace(vec2 p) {
+    vec2 pixel = p * 767.0;
+    uint k = uint(pixel.y) * 768u + uint(pixel.x);
+    vec2 f = fract(pixel);
+    return mix(mix(phosphor(k), phosphor(k + 1u), f.x),
+               mix(phosphor(k + 768u), phosphor(k + 769u), f.x), f.y);
+}
 
+vec4 render(vec2 uv) {
+    vec2 p = (uv - 0.5) * target_size / (min(target_size.x, target_size.y) * viz_scale);
+    if (viz_rotate == 1) p = vec2(p.y, -p.x);
+    vec4 response = VIZ_SPLAT_tex(vec2(0.5));
+    if (max(abs(p.x), abs(p.y)) >= 0.5 || response.a == 0.0)
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 age = trace(p + 0.5);
     vec3 hot = vec3(0.92, 0.99, 1.00);
     vec3 mid = vec3(0.035, 0.66, 1.00);
     vec3 tail = vec3(0.055, 0.095, 0.65);
@@ -95,13 +452,16 @@ vec4 hook() {
         tail = vec3(0.22, 0.015, 0.68);
     }
 
-    // In linear light, a single crossing stays colorful. Repeated hits
-    // concentrate energy in the white core and feed the glass bloom.
-    float r2 = age.r * age.r;
-    float core = r2 * (0.45 + 3.2 * r2);
-    float ribbon = age.r * 0.95 + age.g * age.g * 0.90;
-    float ghost = age.g * 0.62 + age.b * 0.85;
-    return vec4(hot * core + mid * ribbon + tail * ghost, 1.0);
+    float core = min(age.r * age.r, 4.0) * response.g;
+    float ribbon = min(age.r + 0.65 * age.g, 2.5);
+    float ghost = min(0.45 * age.g + 0.70 * age.b, 1.5);
+    return vec4(response.r * (hot * core + mid * ribbon + tail * ghost), 1.0);
+}
+
+void hook() {
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    if (xy.x >= int(target_size.x) || xy.y >= int(target_size.y)) return;
+    imageStore(out_image, xy, render((vec2(xy) + 0.5) / target_size));
 }
 
 //!HOOK MAIN
@@ -181,6 +541,7 @@ vec4 hook() {
 //!BIND VIZ_CORE
 //!BIND VIZ_TIGHT
 //!BIND VIZ_WIDE
+//!BIND VIZ_SPLAT
 //!WIDTH OUTPUT.w
 //!HEIGHT OUTPUT.h
 //!DESC Scope glass
@@ -206,7 +567,8 @@ vec4 hook() {
     vec3 core = VIZ_CORE_tex(VIZ_CORE_pos).rgb;
     vec3 tight = VIZ_TIGHT_tex(VIZ_TIGHT_pos).rgb;
     vec3 wide = VIZ_WIDE_tex(VIZ_WIDE_pos).rgb;
-    vec3 glow = viz_bloom * (0.44 * tight + 0.56 * wide);
+    float bloom = VIZ_SPLAT_tex(vec2(0.5)).b;
+    vec3 glow = viz_bloom * bloom * (0.44 * tight + 0.56 * wide);
     vec3 x = viz_exposure * (core + glow);
     // A black-preserving filmic shoulder with a soft approach to display white.
     vec3 color = x * (2.51 * x + 0.42) / (x * (2.51 * x + 1.14) + 0.25);
