@@ -23,6 +23,7 @@ in {
 
         settings = {
             autostart = [];
+            autologinUser = null;
             monitors = {};
 
             binds = {
@@ -80,19 +81,43 @@ in {
             extraConfig = "";
         };
 
-        module = { apps, pkgs, ... }: let
+        module = { apps, config, pkgs, ... }: let
             settings = apps.hyprland.settings;
             join = lib.concatMapStringsSep ",";
             formatBind = v:
                 if builtins.isAttrs v && (v.type or null) == "command"
                 then v.command
                 else builtins.toJSON v;
+
+            lockOnStart = (apps.hyprlock.enable or false) && !(apps.hyprlock.settings.autologin or false);
+
+            hyprlockStartup = pkgs.writeShellScript "aria-hyprlock-startup" ''
+                if command -v awww >/dev/null 2>&1; then
+                    for _ in $(seq 1 40); do
+                        awww query 2>/dev/null | grep -q 'currently displaying: image:' && break
+                        sleep 0.05
+                    done
+                fi
+                exec ${lib.getExe config.programs.hyprlock.package} --no-fade-in
+            '';
+
+            autostart = lib.optional lockOnStart "${hyprlockStartup}" ++ settings.autostart;
+
+            normalUsers = lib.attrNames (lib.filterAttrs (_: u: u.isNormalUser) config.users.users);
+            autologinUser =
+                if settings.autologinUser != null then settings.autologinUser
+                else if normalUsers != [] then builtins.head normalUsers
+                else null;
+
+            hyprlandSession = pkgs.writeShellScript "aria-hyprland-session" ''
+                exec ${lib.getExe config.programs.uwsm.package} start -e -D Hyprland ${config.programs.hyprland.package}/share/wayland-sessions/hyprland.desktop > /dev/null 2>&1
+            '';
         in with builtins; {
             environment.etc."aria/hyprland.lua".text = lib.concatStringsSep "\n" (
                 (map readFile (lib.filesystem.listFilesRecursive ./config))
                 ++ [
                     ''
-                    Autostart(${join toJSON settings.autostart})
+                    Autostart(${join toJSON autostart})
                     Binds(${join (bind: ''{{${bind.name}},${formatBind bind.value}}'') (lib.attrsToList settings.binds)})
                     Input({
                         layouts = {${join toJSON settings.input.layouts}},
@@ -110,6 +135,29 @@ in {
                     ''
                 ]
             );
+
+            services.greetd = {
+                enable = lib.mkDefault true;
+
+                settings = {
+                    initial_session = {
+                        command = "${hyprlandSession}";
+                        user = autologinUser;
+                    };
+
+                    default_session = {
+                        command = "${pkgs.greetd}/bin/agreety --cmd ${hyprlandSession}";
+                        user = "greeter";
+                    };
+                };
+            };
+
+            assertions = [
+                {
+                    assertion = !config.services.greetd.enable || autologinUser != null;
+                    message = "hyprland autolaunch requires at least one normal user or apps.hyprland.settings.autologinUser";
+                }
+            ];
 
             pickers.power.commands = {
                 shutdown.command = ''hyprshutdown --post-cmd "shutdown now" -t "Shutting down..."'';
