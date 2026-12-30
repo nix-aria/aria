@@ -1,7 +1,7 @@
 //!PARAM viz_theme
 //!TYPE DYNAMIC int
 //!MINIMUM 0
-//!MAXIMUM 4
+//!MAXIMUM 5
 0
 
 //!PARAM viz_bloom
@@ -104,6 +104,7 @@
 //!STORAGE
 //!VAR uint initialized
 //!VAR uint last_reset
+//!VAR int last_mode
 //!VAR uint ring_head
 //!VAR vec2 ring[1024]
 //!VAR vec2 prev_lr[256]
@@ -116,6 +117,8 @@
 //!VAR float react_fast
 //!VAR float react_slow
 //!VAR float drop_env
+//!VAR float bass_env
+//!VAR float mid_env
 //!VAR float high_env
 //!VAR uint accum_r[589824]
 //!VAR uint accum_g[589824]
@@ -160,22 +163,27 @@ void hook() {
 shared vec2 candidate[384];
 shared vec2 previous[256];
 shared vec3 blended[256];
-shared vec2 work[256];
+shared vec4 work[256];
+shared float bass_e, mid_e, high_e, drop_e, wind_e;
 shared float gain;
 shared float alpha;
 shared float correction;
 shared float phase;
 
-vec2 sumPairs(uint i, vec2 value) {
+vec4 sumPairs(uint i, vec4 value) {
     work[i] = value;
     barrier();
     for (uint n = 128u; n > 0u; n >>= 1u) {
         if (i < n) work[i] += work[i + n];
         barrier();
     }
-    vec2 result = work[0];
+    vec4 result = work[0];
     barrier();
     return result;
+}
+
+vec2 sumPairs(uint i, vec2 value) {
+    return sumPairs(i, vec4(value, 0.0, 0.0)).xy;
 }
 
 vec2 scaleStereo(vec2 lr) {
@@ -205,58 +213,97 @@ vec3 perspective(vec3 p, float radius) {
 
 const float TAU = 6.28318530718;
 
+vec3 nova(float u, float mid, float side) {
+    float phi = TAU * u + phase * 0.22 + 0.22 * side;
+    vec2 dir = vec2(cos(phi), sin(phi));
+    // Six-petal Gielis curve. Bass sharpens the tips, mids and highs
+    // independently reshape the alternating blades.
+    float n1 = mix(1.45, 0.48, clamp(0.65 * bass_e + 0.55 * drop_e, 0.0, 1.0));
+    float n2 = mix(1.55, 0.75, mid_e);
+    float n3 = mix(1.55, 2.05, high_e);
+    float t1 = pow(max(abs(cos(1.5 * phi)), 1e-4), n2);
+    float t2 = pow(max(abs(sin(1.5 * phi)), 1e-4), n3);
+    float r_sf = pow(max(t1 + t2, 1e-4), -1.0 / n1);
+    float shape = r_sf / (0.55 + 0.45 * r_sf);
+    float r = (0.30 + 0.30 * bass_e + 0.16 * drop_e) * shape
+            + 0.22 * mid + 0.07 * mid_e * cos(3.0 * phi - phase * 0.9);
+    return vec3(clamp(r, 0.02, 1.0) * dir, 0.0);
+}
+
+vec3 spiral(float u, float mid, float side) {
+    float turns = 2.6 + 1.4 * wind_e + 0.9 * drop_e;
+    float theta = u * TAU * turns - phase * 0.55 + 0.36 * side;
+    float base = (0.03 + 0.68 * pow(u, 0.82)) * (0.76 + 0.34 * bass_e);
+    float r = max(0.02, base + 0.24 * (0.30 + 0.70 * u) * mid);
+    float z = 0.16 * (0.25 + 0.75 * u) * side * sin(u * TAU * 3.0 + phase * 0.8);
+    vec3 p = vec3(r * cos(theta), r * sin(theta), z);
+    p.yz = rotation(0.58 + 0.26 * sin(phase * 0.23)) * p.yz;
+    p.xz = rotation(0.28 * cos(phase * 0.17)) * p.xz;
+    return perspective(p, 0.72);
+}
+
+vec3 gyro(uint i, vec2 lr, float mid, float side) {
+    uint id = i >> 6u;
+    float ang = TAU * float(i & 63u) / 64.0;
+    float r, z, yaw;
+    float pitch = 0.0, roll = 0.0;
+    if (id == 0u) {
+        r = 0.34 + 0.28 * bass_e + 0.18 * drop_e + 0.20 * mid;
+        z = 0.12 * side;
+        yaw = phase * 0.42;
+        pitch = 0.35 + 0.45 * sin(phase * 0.31 + 0.4 * bass_e);
+    } else if (id == 1u) {
+        r = 0.46 + 0.18 * mid_e + 0.24 * lr.x;
+        z = 0.10 * lr.y;
+        yaw = phase * 0.55 + 0.5 * mid_e;
+        roll = 1.05 + 0.35 * cos(phase * 0.27);
+    } else if (id == 2u) {
+        r = 0.46 + 0.18 * mid_e + 0.24 * lr.y;
+        z = 0.10 * lr.x;
+        yaw = -phase * 0.50;
+        roll = -1.05 + 0.35 * sin(phase * 0.29);
+    } else {
+        r = 0.52 + 0.24 * high_e + 0.14 * drop_e + 0.22 * side;
+        z = 0.14 * mid;
+        pitch = 1.35 + 0.40 * high_e;
+        yaw = phase * 0.70;
+        roll = phase * 0.25;
+    }
+    vec3 p = vec3(r * cos(ang), r * sin(ang), z);
+    p.yz = rotation(pitch) * p.yz;
+    p.xz = rotation(yaw) * p.xz;
+    // Roll after yaw so even a perfectly circular orbit changes plane.
+    p.xy = rotation(roll) * p.xy;
+    p.yz = rotation(-0.70 + 0.32 * sin(phase * 0.19)) * p.yz;
+    p.xz = rotation(-0.30 + phase * 0.13) * p.xz;
+    return perspective(p, 0.72);
+}
+
 vec3 project(uint i, uint k, vec2 lr) {
     if (viz_mode == 0) return vec3(lissajous(scaleStereo(lr)) * gain, 0.0);
-    if (viz_mode == 1) {
-        // A delayed third axis unfolds even a centered mono signal.
-        vec2 lag = stereoPair((k + 1024u - 14u) & 1023u);
-        vec3 v = vec3(lr.x - lr.y, lr.x + lr.y, 0.7 * (lag.x + lag.y) + 0.7 * (lag.x - lag.y));
-        float amp = scaleStereo(vec2(0.5 * length(v))).x * gain;
-        float r = 0.34 + 0.48 * min(amp, 1.1);
-        v.y += 1e-4;
-        vec3 dir = v * inversesqrt(max(dot(v, v), 1e-12));
-        dir.xz = rotation(phase * 0.35) * dir.xz;
-        dir.yz = rotation(0.32 * sin(phase * 0.21)) * dir.yz;
-        return perspective(dir * r, r);
-    }
 
-    // For closed paths, fade the tail into the samples just before the
-    // aligned window. The next pair after this overlap is exactly vertex 0.
-    if (viz_mode >= 3 && i >= 232u) {
+    // Each vertex consumes two PCM samples. Blend towards the pairs just
+    // before this loop's start, so the next pair is its first vertex.
+    if ((viz_mode == 1 || viz_mode == 2) && i >= 232u) {
         float t = float(i - 232u) / 24.0;
         lr = mix(lr, stereoPair((k + 512u) & 1023u), 0.5 - 0.5 * cos(0.5 * TAU * t));
+    } else if (viz_mode == 4 && (i & 63u) >= 56u) {
+        float t = float((i & 63u) - 56u) / 8.0;
+        lr = mix(lr, stereoPair((k - 128u) & 1023u), 0.5 - 0.5 * cos(0.5 * TAU * t));
     }
     vec2 scaled = scaleStereo(lr);
     float mid = 0.5 * (scaled.x + scaled.y);
     float side = 0.5 * (scaled.x - scaled.y);
     // Limit displacement, leaving each shape's resting radius independent of gain.
     float gain_mod = gain / max(1.0, gain * max(abs(scaled.x), abs(scaled.y)));
-    float u = float(i) / (viz_mode == 2 ? 255.0 : 256.0);
-    if (viz_mode == 2) {
-        float phi = (u - 0.5) * TAU * 0.45 + 0.13 * side * gain_mod;
-        float theta = u * TAU * 6.0 + phase * 0.30;
-        vec2 circle = vec2(cos(theta), sin(theta));
-        vec3 normal = vec3(circle.x * cos(phi), sin(phi), circle.y * cos(phi));
-        vec3 tangent = vec3(-circle.y, 0.0, circle.x);
-        float r = 0.48 + 0.32 * mid * gain_mod;
-        vec3 p = r * normal + 0.20 * side * gain_mod * tangent;
-        p.yz = rotation(0.42) * p.yz;
-        p.xz = rotation(phase * 0.32) * p.xz;
-        return perspective(p, r);
-    }
-    if (viz_mode == 3) {
+    float u = float(i) / (viz_mode == 3 ? 255.0 : 256.0);
+    if (viz_mode == 1) {
         float angle = TAU * u + phase * 0.14 + 0.26 * side * gain_mod;
         return vec3((0.48 + 0.32 * mid * gain_mod) * vec2(cos(angle), sin(angle)), 0.0);
     }
-
-    float major = TAU * u * 2.0;
-    float coil = TAU * u * 5.0 + 1.05 * side + phase * 0.35;
-    float R = 0.44 + 0.12 * scaled.x * gain_mod;
-    float r = 0.16 + 0.20 * scaled.y * gain_mod;
-    vec3 p = vec3((R + r * cos(coil)) * vec2(cos(major), sin(major)), r * sin(coil));
-    p.yz = rotation(0.65 + 0.22 * sin(phase * 0.19)) * p.yz;
-    p.xz = rotation(phase * 0.28) * p.xz;
-    return perspective(p, 0.55);
+    if (viz_mode == 2) return nova(u, mid * gain_mod, side * gain_mod);
+    if (viz_mode == 3) return spiral(u, mid * gain_mod, side * gain_mod);
+    return gyro(i, scaled * gain_mod, mid * gain_mod, side * gain_mod);
 }
 
 float follow(float old, float level, float dt, float attack, float release) {
@@ -270,6 +317,9 @@ void hook() {
 
     float dt = 1.0 / viz_fps;
     bool clear = initialized != 1u || last_reset != uint(viz_reset);
+    // A single path cannot be interpolated as four loops without drawing
+    // chords across the old path. Keep PCM and band history on a switch.
+    bool newPath = clear || (viz_mode == 4) != (last_mode == 4);
     uint head = clear ? 0u : ring_head;
     previous[i] = clear ? vec2(0.0) : prev_lr[i];
     vec3 last = clear ? vec3(0.0) : smooth_pts[i].xyz;
@@ -286,7 +336,9 @@ void hook() {
     ivec2 band = bands[viz_react_band];
     vec2 bin = HOOKED_tex((vec2(i, 512) + 0.5) * HOOKED_pt).rg;
     float energy = dot(bin, vec2(0.5));
-    vec2 levels = sumPairs(i, vec2(int(i) >= band.x && int(i) <= band.y ? energy : 0.0,
+    vec4 levels = sumPairs(i, vec4(int(i) >= band.x && int(i) <= band.y ? energy : 0.0,
+                                   i >= 8u && i <= 68u ? energy : 0.0,
+                                   i >= 80u && i <= 165u ? energy : 0.0,
                                    i >= 175u && i <= 248u ? energy : 0.0));
     if (i == 0u) {
         ring_head = (head + 256u) & 1023u;
@@ -298,12 +350,20 @@ void hook() {
         react_fast = fast;
         react_slow = slow;
         drop_env = drop;
-        high_env = follow(clear ? 0.0 : high_env, levels.y / 74.0, dt, 0.012, 0.095);
+        bass_env = follow(clear ? 0.0 : bass_env, levels.y / 61.0, dt, 0.012, 0.145);
+        mid_env = follow(clear ? 0.0 : mid_env, levels.z / 86.0, dt, 0.012, 0.115);
+        high_env = follow(clear ? 0.0 : high_env, levels.w / 74.0, dt, 0.012, 0.095);
+        // Broadcast shape controls through the existing workgroup barrier.
+        bass_e = smoothstep(0.04, 0.55, bass_env);
+        wind_e = smoothstep(0.05, 0.55, bass_env);
+        mid_e = smoothstep(0.03, 0.35, mid_env);
+        high_e = smoothstep(0.01, 0.25, high_env);
+        drop_e = smoothstep(0.15, 0.70, drop);
         float punch = viz_react_band == 5 ? 0.0 : min(viz_react, 1.0) * smoothstep(0.24, 0.75, drop);
         phase = mod((clear ? 0.0 : phase_time) + dt * (1.0 + 0.55 * punch), 628.31853);
         phase_time = phase;
         float tau = 0.085 * pow(viz_smooth, 2.25);
-        alpha = clear ? 1.0 : 1.0 - exp(-dt * (1.0 + 0.40 * punch) / max(tau, 0.00001));
+        alpha = newPath ? 1.0 : 1.0 - exp(-dt * (1.0 + 0.40 * punch) / max(tau, 0.00001));
     }
 
     // Cache all overlapping windows once. A shift of 128 ends on the
@@ -336,7 +396,7 @@ void hook() {
             }
         }
     }
-    work[i] = vec2(score, float(i));
+    work[i].xy = vec2(score, float(i));
     barrier();
     for (uint n = 128u; n > 0u; n >>= 1u) {
         if (i < n && work[i + n].x < work[i].x) work[i] = work[i + n];
@@ -346,12 +406,14 @@ void hook() {
     vec2 lr = candidate[aligned];
     prev_lr[i] = lr;
     vec3 point = project(i, (head + 512u + 2u * aligned) & 1023u, lr);
-    prev_pts[i] = vec4(clear ? point : last, 0.0);
+    prev_pts[i] = vec4(newPath ? point : last, 0.0);
     blended[i] = mix(last, point, alpha);
     barrier();
-    bool closed = viz_mode >= 3;
-    uint left = closed ? (i + 255u) & 255u : uint(max(int(i) - 1, 0));
-    uint right = closed ? (i + 1u) & 255u : min(i + 1u, 255u);
+    bool closed = viz_mode == 1 || viz_mode == 2 || viz_mode == 4;
+    uint mask = viz_mode == 4 ? 63u : 255u;
+    uint base = i & ~mask;
+    uint left = closed ? base + ((i - 1u) & mask) : uint(max(int(i) - 1, 0));
+    uint right = closed ? base + ((i + 1u) & mask) : min(i + 1u, 255u);
     vec3 filtered = 0.64 * blended[i] + 0.18 * (blended[left] + blended[right]);
     vec2 rms = sqrt(sumPairs(i, vec2(dot(point.xy, point.xy), dot(filtered.xy, filtered.xy))) / 256.0);
     if (i == 0u) {
@@ -359,7 +421,7 @@ void hook() {
         rms_smooth = envelope;
         float ratio = envelope / max(rms.y, 0.0001);
         correction = viz_mode == 0 ? clamp(ratio, 0.85, 1.30) * smoothstep(0.0, 0.01, envelope)
-                                   : clamp(ratio, 0.96, 1.08);
+                                   : clamp(ratio, 0.95, 1.08);
     }
     barrier();
     smooth_pts[i] = vec4(filtered.xy * correction, filtered.z, 0.0);
@@ -453,8 +515,9 @@ void hook() {
     if (i == 0u && lane == 0) {
         initialized = 1u;
         last_reset = uint(viz_reset);
+        last_mode = viz_mode;
     }
-    bool closed = viz_mode == 3 || viz_mode == 4;
+    bool closed = viz_mode == 1 || viz_mode == 2 || viz_mode == 4;
     if ((!closed && i == 255u) || audio_rms <= 0.001 || rms_smooth < 0.001) return;
 
     // Balance deposition against each layer's lifetime, including at low FPS.
@@ -465,10 +528,13 @@ void hook() {
     int s = lane % viz_quality + 1;
     int stride = (64 - s) / viz_quality + 1;
     float t = float(s) / float(viz_quality);
-    vec3 a = vertex(closed ? (i + 255u) & 255u : uint(max(int(i) - 1, 0)), t);
+    // Match the spatial filter's wrap for all four Catmull-Rom points.
+    uint mask = viz_mode == 4 ? 63u : 255u;
+    uint base = i & ~mask;
+    vec3 a = vertex(closed ? base + ((i - 1u) & mask) : uint(max(int(i) - 1, 0)), t);
     vec3 b = vertex(i, t);
-    vec3 c = vertex((i + 1u) & 255u, t);
-    vec3 d = vertex(closed ? (i + 2u) & 255u : min(i + 2u, 255u), t);
+    vec3 c = vertex(base + ((i + 1u) & mask), t);
+    vec3 d = vertex(closed ? base + ((i + 2u) & mask) : min(i + 2u, 255u), t);
     vec3 m = 0.5 * (c - a);
     vec3 n = 0.5 * (d - b);
     vec3 u = 3.0 * (c - b) - 2.0 * m - n;
@@ -481,7 +547,7 @@ void hook() {
         float f = (float(j) + 0.5) / float(steps);
         vec3 p = b + f * (m + f * (u + f * v));
         vec3 shade = vec3(1.0);
-        if (viz_mode == 1 || viz_mode == 2 || viz_mode == 4) {
+        if (viz_mode == 3 || viz_mode == 4) {
             shade = mix(vec3(0.24, 0.42, 0.72), vec3(1.30, 1.15, 0.95),
                         smoothstep(-1.0, 1.0, p.z));
         }
@@ -536,6 +602,10 @@ vec4 render(vec2 uv) {
         hot = vec3(1.00, 0.83, 0.96);
         mid = vec3(0.72, 0.075, 1.00);
         tail = vec3(0.22, 0.015, 0.68);
+    } else if (viz_theme == 5) {
+        hot = vec3(1.15, 0.72, 0.72);
+        mid = vec3(1.90, 0.030, 0.055);
+        tail = vec3(0.85, 0.004, 0.025);
     }
 
     float core = min(age.r * age.r, 4.0) * response.g;
