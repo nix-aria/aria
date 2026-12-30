@@ -26,7 +26,7 @@ local opts = {
 }
 
 local sizes = { verylow = 384, low = 512, medium = 640, high = 768, veryhigh = 1024 }
-local scopes = { "lissajous", "halo", "nova", "spiral", "gyro" }
+local scopes = { "lissajous", "halo", "tunnel" }
 local scales = { "sqrt", "lin", "cbrt", "log" }
 local themes = { "ice", "phosphor", "amber", "mono", "violet", "blood" }
 local bands = { "bass", "sub", "mid", "treble", "full", "off" }
