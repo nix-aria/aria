@@ -26,7 +26,7 @@ local opts = {
 }
 
 local sizes = { verylow = 384, low = 512, medium = 640, high = 768, veryhigh = 1024 }
-local scopes = { "lissajous", "lissajous_xy", "polar" }
+local scopes = { "lissajous", "sphere", "orb", "halo", "torus" }
 local scales = { "sqrt", "lin", "cbrt", "log" }
 local themes = { "ice", "phosphor", "amber", "mono", "violet" }
 local bands = { "bass", "sub", "mid", "treble", "full", "off" }
@@ -75,6 +75,7 @@ local function build_filter(aid, gpu)
 
     -- Direct RGB fallback. avectorscope subtracts a fixed integer per frame.
     local size = sizes[opts.quality] or sizes.high
+    local scope = index(scopes, opts.scope) == 1 and "lissajous" or "polar"
     local draw = contrast[opts.draw] and opts.draw or "aaline"
     local gain = clamp(round(contrast[draw] * (fps / 144) ^ 0.18), 1, 255)
     local function fade(lifetime)
@@ -85,7 +86,7 @@ local function build_filter(aid, gpu)
         "[aid%d]asplit[ao],aformat=sample_rates=%d:channel_layouts=stereo," ..
         "avectorscope=size=%dx%d:r=%d:mode=%s:draw=%s:scale=%s:zoom=%g:" ..
         "rc=%d:gc=%d:bc=%d:rf=%d:gf=%d:bf=%d:af=0,setdar=16/%d[vo]",
-        aid, fps * round(144000 / fps), size, size, fps, scopes[index(scopes, opts.scope)], draw,
+        aid, fps * round(144000 / fps), size, size, fps, scope, draw,
         scales[index(scales, opts.scale)], clamp(opts.zoom, 0, 10),
         round(gain * 0.8), gain, round(gain * 1.1), fast, round((fast + slow) / 2), slow, height())
 end
@@ -302,7 +303,7 @@ action("cycle-theme", "c", function()
 end, true)
 action("cycle-scope", "C", function()
     opts.scope = scopes[index(scopes, opts.scope) % #scopes + 1]
-    update()
+    if applied then set_shader(true) else update() end
     return opts.scope
 end, true)
 action("cycle-band", "Alt+b", function()
