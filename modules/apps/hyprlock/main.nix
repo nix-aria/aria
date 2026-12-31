@@ -5,8 +5,9 @@
             autologin = false;
         };
 
-        module = { ... }: {
+        module = { config, ... }: {
             programs.hyprlock.enable = true;
+            security.pam.services.hyprlock.enableGnomeKeyring = lib.mkIf config.services.gnome.gnome-keyring.enable true;
         };
 
         homeModule = { apps, ... }: {
