@@ -30,7 +30,8 @@ TranslucentLayers(
 
 Translucent(
     "afoot",
-    "org.gnome.FileRoller"
+    "org.gnome.FileRoller",
+    "org.gnome.SystemMonitor"
 )
 
 for i = 1, 10 do
