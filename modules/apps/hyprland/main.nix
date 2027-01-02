@@ -73,9 +73,9 @@ in {
             };
 
             input = {
-                layouts = [];
+                layouts = [ "us" ];
                 sensitivity = 0;
-                options = [];
+                options = [ "grp:alt_shift_toggle" ];
             };
 
             extraConfig = "";
@@ -114,7 +114,11 @@ in {
             '';
         in with builtins; {
             environment.etc."aria/hyprland.lua".text = lib.concatStringsSep "\n" (
-                (map readFile (lib.filesystem.listFilesRecursive ./config))
+                (map readFile [
+                    ./config/0_lib.lua
+                    ./config/1_looks.lua
+                    ./config/2_default.lua
+                ])
                 ++ [
                     ''
                     Autostart(${join toJSON autostart})
@@ -128,6 +132,8 @@ in {
                         mode = mon.mode or "preferred";
                         position = mon.position or "auto";
                         default = mon.default or false;
+                    } // lib.optionalAttrs ((mon.scale or null) != null) {
+                        inherit (mon) scale;
                     } // lib.optionalAttrs ((mon.workspaces or null) != null) {
                         inherit (mon) workspaces;
                     }) settings.monitors)})

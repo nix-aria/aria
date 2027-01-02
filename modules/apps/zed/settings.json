@@ -89,7 +89,7 @@
             "show": "always"
         },
         "scrollbar": {
-            "horizontal_scroll": false,
+            "horizontal_scroll": false
         },
         "bold_folder_labels": false,
         "starts_open": true,

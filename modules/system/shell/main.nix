@@ -65,10 +65,20 @@
                 lsf = "eza --long";
             };
 
-            files = {
-                ".zshrc".text = mkAliases config.aria.shell.aliases + builtins.readFile ./zsh/.zshrc + config.aria.shell.extraConfig;
-                ".zprofile".text = builtins.readFile ./zsh/.zprofile + config.aria.shell.extraProfile;
-            };
+            files = lib.mkMerge [
+                {
+                    ".zshrc".text = lib.concatStringsSep "\n" (
+                        lib.filter (s: s != "") [
+                            (mkAliases config.aria.shell.aliases)
+                            (builtins.readFile ./zsh/.zshrc)
+                            config.aria.shell.extraConfig
+                        ]
+                    );
+                }
+                (lib.mkIf (config.aria.shell.extraProfile != "") {
+                    ".zprofile".text = config.aria.shell.extraProfile;
+                })
+            ];
 
             xdg.config.files = {
                 "starship.toml".source = ./starship/starship.toml;

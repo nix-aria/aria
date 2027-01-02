@@ -1,6 +1,6 @@
 { ... }: {
     flake.nixosModules.icons = { pkgs, ... }: let
-        YAMIS = pkgs.stdenv.mkDerivation {
+        YAMIS = pkgs.stdenvNoCC.mkDerivation {
             pname = "yet-another-monochrome-icon-set";
             version = "latest";
 

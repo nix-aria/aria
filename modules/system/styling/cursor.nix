@@ -1,22 +1,22 @@
 { ... }: let
-    cursor_path = ../../../extra/cursors/Moga-Cursor/Moga-Cursor;
+    cursor_path = ../../../extra/cursors/Moga-Cursor;
     cursor_name = "Moga-Cursor";
+
+    mkCursor = pkgs: pkgs.stdenvNoCC.mkDerivation {
+        pname = cursor_name;
+        version = "latest";
+
+        src = cursor_path;
+
+        installPhase = ''
+            mkdir -p $out/share/icons/${cursor_name}
+            cp -r * $out/share/icons/${cursor_name}
+        '';
+    };
 in {
-    flake.nixosModules.cursor = { pkgs, ... }: let
-        cursor = pkgs.stdenv.mkDerivation {
-            pname = cursor_name;
-            version = "latest";
-
-            src = cursor_path;
-
-            installPhase = ''
-                mkdir -p $out/share/icons/${cursor_name}
-                cp -r * $out/share/icons/${cursor_name}
-            '';
-        };
-    in {
+    flake.nixosModules.cursor = { pkgs, ... }: {
         environment = {
-            systemPackages = [ cursor ];
+            systemPackages = [ (mkCursor pkgs) ];
             variables = {
                 XCURSOR_THEME = cursor_name;
                 XCURSOR_SIZE = "24";
@@ -26,7 +26,7 @@ in {
         };
     };
 
-    flake.homeModules.cursor = { ... }: {
-        files.".icons/default".source = cursor_path;
+    flake.homeModules.cursor = { pkgs, ... }: {
+        files.".icons/default".source = "${mkCursor pkgs}/share/icons/${cursor_name}";
     };
 }

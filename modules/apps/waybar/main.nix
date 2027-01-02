@@ -1,5 +1,9 @@
 { lib, ... }: {
     flake.apps.waybar = {
+        settings = {
+            defaultConfig = true;
+        };
+
         module = { config, pkgs, ... }: {
             pickers.actions.commands = {
                 toggle-bar = {
@@ -20,8 +24,8 @@
             ];
         };
 
-        homeModule = { ... }: {
-            xdg.config.files = {
+        homeModule = { apps, ... }: {
+            xdg.config.files = lib.mkIf apps.waybar.settings.defaultConfig {
                 "waybar/config.jsonc".source = ./config.jsonc;
                 "waybar/style.css".source = ./style.css;
             };

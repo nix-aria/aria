@@ -15,12 +15,6 @@ lib = {
         end
 
         return table.concat(result, sep)
-    end,
-
-    toPascalCase = function(str)
-        return (str:gsub("(%a)([%w_]*)", function(first, rest)
-            return first:upper() .. rest:lower()
-        end):gsub("%-", ""))
     end
 }
 
@@ -79,14 +73,17 @@ hl.on("hyprland.start", function()
 end)
 
 Input = function(input)
+    local layouts = (input.layouts and #input.layouts > 0) and input.layouts or { "us" }
+    local options = input.options or { "grp:alt_shift_toggle" }
+
     Config({
         input = {
-            kb_layout = lib.join(input.layouts or { "us" }, ", "),
-            sensitivity = input.sensitivity or 1,
+            kb_layout = lib.join(layouts, ", "),
+            sensitivity = input.sensitivity or 0,
 
             kb_variant = "",
             kb_model = "",
-            kb_options = lib.join(input.options or { "grp:alt_shift_toggle" }, ","),
+            kb_options = lib.join(options, ","),
             kb_rules = ""
         }
     })

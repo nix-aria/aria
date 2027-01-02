@@ -136,7 +136,7 @@ in {
                     name = mkDefault "Logout";
                     order = mkDefault 30;
 
-                    command = mkDefault "sudo pkill -u \${USER}";
+                    command = mkDefault ''loginctl terminate-user "$USER"'';
                 };
             };
         };
@@ -171,8 +171,12 @@ in {
             };
         };
 
-        config = {
-            scripts.aria-picker = mkOptionDefault (mkMenu config.picker.handler config.pickers);
+        config = let
+            activePickers = filterAttrs (
+                name: p: !(name == "actions" && p.command == null && p.commands == {})
+            ) config.pickers;
+        in {
+            scripts.aria-picker = mkOptionDefault (mkMenu config.picker.handler activePickers);
 
             assertions = [
                 {
@@ -181,12 +185,12 @@ in {
                 }
                 {
                     assertion = all validPicker (
-                        attrValues config.pickers
+                        attrValues activePickers
                     );
                     message = "Each picker must define either command or non-empty commands, but not both";
                 }
                 {
-                    assertion = validNames config.pickers;
+                    assertion = validNames activePickers;
                     message = "Picker display names must be unique within each menu";
                 }
             ];

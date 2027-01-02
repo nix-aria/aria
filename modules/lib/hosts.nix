@@ -50,18 +50,14 @@ in {
 
                 users.users = listToAttrs (map (user: {
                     name = user.name;
-                    value = let
-                        defaultGroups = [ "audio" "video" "input" ];
-                        sudoGroups = if (user.sudo) then [ "wheel" ] else [ ];
-                        userGroups = user.extra.extraGroups or [ ];
-
-                        groups = defaultGroups ++ sudoGroups ++ userGroups;
-                        extra = removeAttrs user.extra [ "extraGroups" ];
-                    in {
-                        isNormalUser = mkDefault true;
-                        extraGroups = mkAfter groups;
-                        shell = pkgs.zsh;
-                    } // extra;
+                    value = mkMerge [
+                        {
+                            isNormalUser = mkDefault true;
+                            extraGroups = [ "audio" "video" "input" ] ++ optional user.sudo "wheel";
+                            shell = mkOverride 900 pkgs.zsh;
+                        }
+                        user.extra
+                    ];
                 }) host.users);
 
                 hjem.users = listToAttrs (map (user: {
