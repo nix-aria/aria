@@ -1,39 +1,28 @@
 { self, lib, ... }: with lib; let
-    mkDefaultScripts = mapAttrs (_: mkDefault);
-
-    scriptsOptions = { lib, ... }: with lib; {
-        options.flake.scripts = mkOption {
-            type = types.attrsOf types.str;
-            default = {};
-        };
-    };
-
-    childScripts = { ... }: {
-        flake.scripts = mkDefaultScripts self.scripts;
+    options.scripts = mkOption {
+        type = types.attrsOf types.str;
+        default = {};
     };
 in {
-    imports = [ scriptsOptions ];
+    options.flake = options;
 
-    flake.lib.mkDefaultScripts = mkDefaultScripts;
-
-    flake.flakeModules.scripts = {
-        imports = [
-            scriptsOptions
-            childScripts
-        ];
-    };
-
-    flake.nixosModules.scripts = { config, pkgs, ... }: {
-        options.scripts = mkOption {
-            type = types.attrsOf types.str;
-            default = {};
+    config.flake = {
+        lib = {
+            mkDefaultScripts = self.lib.mkDefaultAttrs;
+            scriptsOptions = options;
         };
 
-        config.environment.systemPackages = mapAttrsToList
-            (name: script: pkgs.writeShellScriptBin name ''
-                set -euo pipefail
-                ${script}
-            '')
-            config.scripts;
+        flakeModules.scripts = self.lib.mkChildModule options {
+            scripts = self.lib.mkDefaultAttrs self.scripts;
+        };
+
+        nixosModules.scripts = self.lib.mkNixosModule options ({ config, pkgs, ... }: {
+            config.environment.systemPackages = mapAttrsToList
+                (name: script: pkgs.writeShellScriptBin name ''
+                    set -euo pipefail
+                    ${script}
+                '')
+                config.scripts;
+        });
     };
 }

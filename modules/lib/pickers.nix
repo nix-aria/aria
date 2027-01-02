@@ -9,25 +9,18 @@
         }
     );
 
-    pickersOptions = { lib, ... }: with lib; {
-        options.flake = {
-            picker.handler = mkOption {
-                type = types.str;
-                default = "";
-                description = "Command that returns the picked choice";
-            };
-
-            pickers = mkOption {
-                type = types.attrsOf self.types.picker;
-                default = {};
-                description = "Available picker entries";
-            };
+    options = {
+        picker.handler = mkOption {
+            type = types.str;
+            default = "";
+            description = "Command that returns the picked choice";
         };
-    };
 
-    childPickers = { ... }: {
-        flake.picker.handler = mkDefault self.picker.handler;
-        flake.pickers = mkDefaultPickers self.pickers;
+        pickers = mkOption {
+            type = types.attrsOf self.types.picker;
+            default = {};
+            description = "Available picker entries";
+        };
     };
 
     validPicker = p:
@@ -80,120 +73,109 @@
             esac
         '';
 in {
-    imports = [ pickersOptions ];
+    options.flake = options;
 
-    flake.lib.mkDefaultPickers = mkDefaultPickers;
-
-    flake.types.picker = types.submodule ({ name, ... }: {
-        options = {
-            name = mkOption {
-                type = types.singleLineStr;
-                default = name;
-                description = "Display name of the picker";
-            };
-
-            command = mkOption {
-                type = types.nullOr types.str;
-                default = null;
-                description = "Command to execute";
-            };
-
-            commands = mkOption {
-                type = types.attrsOf self.types.picker;
-                default = {};
-                description = "Nested picker entries";
-            };
-
-            order = mkOption {
-                type = types.int;
-                default = 100;
-                description = "Display order (lower values appear first)";
-            };
+    config.flake = {
+        lib = {
+            inherit mkDefaultPickers;
+            pickersOptions = options;
         };
-    });
 
-    flake.pickers = {
-        power = {
-            name = mkDefault "Power";
-            order = mkDefault 10;
-
-            commands = {
-                shutdown = {
-                    name = mkDefault "Shutdown";
-                    order = mkDefault 10;
-
-                    command = mkDefault "shutdown now";
+        types.picker = types.submodule ({ name, ... }: {
+            options = {
+                name = mkOption {
+                    type = types.singleLineStr;
+                    default = name;
+                    description = "Display name of the picker";
                 };
 
-                reboot = {
-                    name = mkDefault "Reboot";
-                    order = mkDefault 20;
-
-                    command = mkDefault "systemctl reboot";
+                command = mkOption {
+                    type = types.nullOr types.str;
+                    default = null;
+                    description = "Command to execute";
                 };
 
-                logout = {
-                    name = mkDefault "Logout";
-                    order = mkDefault 30;
+                commands = mkOption {
+                    type = types.attrsOf self.types.picker;
+                    default = {};
+                    description = "Nested picker entries";
+                };
 
-                    command = mkDefault ''loginctl terminate-user "$USER"'';
+                order = mkOption {
+                    type = types.int;
+                    default = 100;
+                    description = "Display order (lower values appear first)";
                 };
             };
-        };
+        });
 
-        actions = {
-            name = mkDefault "Quick actions";
-            order = mkDefault 20;
+        pickers = {
+            power = {
+                name = mkDefault "Power";
+                order = mkDefault 10;
 
-            commands = {};
-        };
-    };
+                commands = {
+                    shutdown = {
+                        name = mkDefault "Shutdown";
+                        order = mkDefault 10;
 
-    flake.flakeModules.pickers = {
-        imports = [
-            pickersOptions
-            childPickers
-        ];
-    };
+                        command = mkDefault "shutdown now";
+                    };
 
-    flake.nixosModules.pickers = { config, ... }: {
-        options = {
-            picker.handler = mkOption {
-                type = types.str;
-                default = "";
-                description = "Command that returns the picked choice";
+                    reboot = {
+                        name = mkDefault "Reboot";
+                        order = mkDefault 20;
+
+                        command = mkDefault "systemctl reboot";
+                    };
+
+                    logout = {
+                        name = mkDefault "Logout";
+                        order = mkDefault 30;
+
+                        command = mkDefault ''loginctl terminate-user "$USER"'';
+                    };
+                };
             };
 
-            pickers = mkOption {
-                type = types.attrsOf self.types.picker;
-                default = {};
-                description = "Available picker entries";
+            actions = {
+                name = mkDefault "Quick actions";
+                order = mkDefault 20;
+
+                commands = {};
             };
         };
 
-        config = let
+        flakeModules.pickers = self.lib.mkChildModule options {
+            picker.handler = mkDefault self.picker.handler;
+            pickers = mkDefaultPickers self.pickers;
+        };
+
+        nixosModules.pickers = self.lib.mkNixosModule options ({ config, ... }: let
             activePickers = filterAttrs (
                 name: p: !(name == "actions" && p.command == null && p.commands == {})
             ) config.pickers;
         in {
-            scripts.aria-picker = mkOptionDefault (mkMenu config.picker.handler activePickers);
+            config = {
+                scripts.aria-picker = mkOptionDefault (mkMenu config.picker.handler activePickers);
 
-            assertions = [
-                {
-                    assertion = config.picker.handler != "";
-                    message = "picker.handler must be defined";
-                }
-                {
-                    assertion = all validPicker (
-                        attrValues activePickers
-                    );
-                    message = "Each picker must define either command or non-empty commands, but not both";
-                }
-                {
-                    assertion = validNames activePickers;
-                    message = "Picker display names must be unique within each menu";
-                }
-            ];
-        };
+                assertions = [
+                    {
+                        assertion = config.picker.handler != "";
+                        message = "picker.handler must be defined";
+                    }
+                    {
+                        assertion = all validPicker (
+                            attrValues activePickers
+                        );
+                        message = "Each picker must define either command or non-empty commands, but not both";
+                    }
+                    {
+                        assertion = validNames activePickers;
+                        message = "Picker display names must be unique within each menu";
+                    }
+                ];
+            };
+        });
     };
 }

@@ -1,11 +1,13 @@
 { self, lib, ... }: with lib; with builtins; let
     hostModule = {
+        imports = [
+            { options = self.lib.appsOptions; }
+            { options = self.lib.scriptsOptions; }
+            { options = self.lib.pickersOptions; }
+            { options = self.lib.defaultsOptions; }
+        ];
+
         options = {
-            apps = mkOption { type = types.lazyAttrsOf self.types.app; default = {}; };
-            scripts = mkOption { type = types.attrsOf types.str; default = {}; };
-            picker.handler = mkOption { type = types.str; default = ""; };
-            pickers = mkOption { type = types.attrsOf self.types.picker; default = {}; };
-            defaults = mkOption { type = self.types.defaults; default = {}; };
             modules = mkOption { type = types.lazyAttrsOf self.types.module; default = {}; };
             homeModules = mkOption { type = types.lazyAttrsOf self.types.homeModule; default = {}; };
 
