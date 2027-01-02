@@ -35,6 +35,26 @@
         "type": "github"
       }
     },
+    "mpv-visualizer": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798857792,
+        "narHash": "sha256-HuKnoSAICr9/u4uUhQievwyeVIgTFauxqxe4zPvxVDM=",
+        "owner": "sysfab",
+        "repo": "mpv-visualizer",
+        "rev": "fe80f514c14ca58924754d881d6ea9399b3a8279",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sysfab",
+        "repo": "mpv-visualizer",
+        "type": "github"
+      }
+    },
     "nix-index-database": {
       "inputs": {
         "nixpkgs": [
@@ -95,6 +115,7 @@
       "inputs": {
         "afoot": "afoot",
         "hjem": "hjem",
+        "mpv-visualizer": "mpv-visualizer",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
         "parts": "parts"

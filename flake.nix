@@ -17,6 +17,11 @@
             url = "github:nix-aria/afoot";
             inputs.nixpkgs.follows = "nixpkgs";
         };
+
+        mpv-visualizer = {
+            url = "github:sysfab/mpv-visualizer";
+            inputs.nixpkgs.follows = "nixpkgs";
+        };
     };
 
     outputs = inputs @ { self, parts, ... }: let

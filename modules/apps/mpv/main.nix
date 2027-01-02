@@ -1,4 +1,4 @@
-{ lib, ... }: {
+{ inputs, lib, ... }: {
     flake.apps.mpv = {
         settings = {
             defaultConfig = true;
@@ -10,14 +10,7 @@
                     scripts = with pkgs.mpvScripts; [
                         uosc
                         thumbfast
-
-                        (buildLua {
-                            pname = "visualizer";
-                            version = "local";
-                            src = ./plugins;
-                            scriptPath = "visualizer";
-                        })
-
+                        inputs.mpv-visualizer.packages.${pkgs.stdenv.hostPlatform.system}.default
                         sponsorblock
                         quality-menu
                     ];
